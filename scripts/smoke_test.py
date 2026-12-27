@@ -98,7 +98,13 @@ if "No items" in first:
     tap("Android SDK built")
     _, x, y = wait_for("smoke.png")
 picture("picker.png")
-shell(f"input tap {x} {y}")
+for _ in range(6):
+    # The picker ignores a tap while its side menu is still closing
+    time.sleep(2)
+    there = [w for w in words() if any(t in w[0] for t in ("smoke.png", "Photo taken"))]
+    if not there:
+        break
+    shell(f"input tap {there[-1][1]} {there[-1][2] - 60}")
 wait_for("What do you want to do?")
 picture("photo.png")
 print("::notice::A photo from the phone's own picker opens")
