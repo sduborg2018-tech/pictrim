@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -183,6 +184,7 @@ class MainActivity : ComponentActivity() {
         if (uris.isEmpty()) return
         work.execute {
             val list = JSONArray()
+            var missed = 0
             for (uri in uris.take(15)) {
                 try {
                     val key = files.receive(contentResolver.openInputStream(uri) ?: continue)
@@ -194,8 +196,11 @@ class MainActivity : ComponentActivity() {
                     )
                 } catch (e: Exception) {
                     // This one photo cannot be read. The others still open.
+                    Log.w("PicTrim", "A shared photo cannot be read", e)
+                    missed++
                 }
             }
+            if (missed > 0) list.put(JSONObject().put("missed", missed))
             runOnUiThread {
                 synchronized(this) { received = list }
                 if (ready) web.evaluateJavascript("window.started && pictrimShared()", null)

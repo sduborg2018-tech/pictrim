@@ -30,9 +30,9 @@ def stop(why):
     picture("screen.png")
     log = adb("logcat", "-d")
     for line in log.splitlines():
-        if re.search(r"FATAL|AndroidRuntime|chromium.*CONSOLE|pictrim", line):
+        if re.search(r"FATAL|E AndroidRuntime|CONSOLE|PicTrim|UriGrants|MediaProvider.*(denied|access)", line):
             print(line)
-    print(f"::error::{why}")
+    print("::error::" + why.replace("\n", " "))
     sys.exit(1)
 
 
@@ -90,11 +90,11 @@ rows = shell("content query --uri content://media/external/images/media --projec
 ids = re.findall(r"_id=(\d+), _display_name=smoke\.png", rows)
 if not ids:
     stop(f"The test photo is not in the gallery: {rows}")
-shell(
-    f"am start -a android.intent.action.SEND -t image/png -n {PACKAGE}/.MainActivity "
+print(shell(
+    f"am start -W -a android.intent.action.SEND -t image/png -n {PACKAGE}/.MainActivity "
     f"--eu android.intent.extra.STREAM content://media/external/images/media/{ids[-1]} "
-    "--grant-read-uri-permission"
-)
+    "--grant-read-uri-permission 2>&1"
+))
 wait_for("smoke.png")
 picture("photo.png")
 print("::notice::A shared photo opens")
