@@ -1,4 +1,4 @@
-"""Installs PicTrim on the emulator, sends it a photo with Android's Share, compresses it to
+"""Installs PicTrim on the emulator, chooses a photo with the phone's picker, compresses it to
 50 KB, saves it, and checks the file that landed in the gallery."""
 import re
 import subprocess
@@ -58,7 +58,7 @@ def wait_for(text, seconds=60):
     while time.time() < end:
         seen = words()
         for item in seen:
-            if text in item[0]:
+            if any(t in item[0] for t in ([text] if isinstance(text, str) else text)):
                 return item
         # A slow emulator sometimes puts its own "not responding" window on top
         for item in seen:
@@ -86,20 +86,17 @@ print("::notice::Home screen is there")
 # A photo to work on: a picture of the screen itself, put into the gallery
 shell("mkdir -p /sdcard/Pictures; screencap -p /sdcard/Pictures/smoke.png")
 shell("content call --uri content://media --method scan_file --arg /sdcard/Pictures/smoke.png")
-rows = shell("content query --uri content://media/external/images/media --projection _id:_display_name")
-ids = re.findall(r"_id=(\d+), _display_name=smoke\.png", rows)
-if not ids:
-    stop(f"The test photo is not in the gallery: {rows}")
-print(shell(
-    f"am start -W -a android.intent.action.SEND -t image/png -n {PACKAGE}/.MainActivity "
-    f"--eu android.intent.extra.STREAM content://media/external/images/media/{ids[-1]} "
-    "--grant-read-uri-permission 2>&1"
-))
-wait_for("smoke.png")
-picture("photo.png")
-print("::notice::A shared photo opens")
 
-shell("input swipe 500 1200 500 1190 50")
+tap("Single compress")
+tap("Choose from this device")
+# Android 11 lists the file by name, newer ones show a picture that says when it was taken
+_, x, y = wait_for(("smoke.png", "Photo taken"))
+picture("picker.png")
+shell(f"input tap {x} {y}")
+wait_for("What do you want to do?")
+picture("photo.png")
+print("::notice::A photo from the phone's own picker opens")
+
 tap("Compress photo")
 wait_for("Under 50 KB")
 tap("Save photo")
