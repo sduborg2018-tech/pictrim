@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PicTrim</title>
+<style>
+:root{color-scheme:light;--ink:#141A2E;--mute:#5A6480;--blue:#2F5BEA;--deep:#2340B8;--line:#DDE2EE;--bg:#F5F7FB}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Plus Jakarta Sans',system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 16px 32px;display:flex;flex-direction:column;gap:16px}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:14px;font-weight:700;padding:0 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+button.go{min-height:56px;border-radius:16px;background:var(--blue);border-color:var(--blue);color:#fff;font-size:16px}
+button:disabled{background:#C9CFDC;border-color:#C9CFDC;color:#3B4560;cursor:default}
+:focus-visible{outline:3px solid #F5A524;outline-offset:2px}
+h1{font-size:22px;font-weight:800;margin:0}
+h2{font-size:16px;font-weight:800;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+p{margin:0}.note{font-size:14px;color:var(--mute)}
+.row{display:flex;gap:10px;align-items:center}.grow{flex:1}
+.tabs{display:flex;background:#E7EBF5;border-radius:12px;padding:4px}
+.tabs button{flex:1;border:0;background:transparent;border-radius:9px;color:#4A5470}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.card{background:#fff;border:1px solid #E3E7F1;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.pick{border:2px dashed #7F95E0;border-radius:20px;padding:36px 20px;align-items:center;text-align:center}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:64px;gap:8px;overflow-x:auto;padding:4px 4px 8px;margin:0 -4px}
+.strip button{width:100%;height:60px;padding:0;overflow:hidden;border:3px solid #DCE3F2}
+.strip button[aria-pressed=true]{border-color:var(--blue)}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+.strip div{text-align:center;font-size:12px;line-height:1.3;color:#4A5470}.strip b{display:block;color:var(--ink)}
+.strip .add{border:2px dashed #7F95E0;color:var(--deep);font-size:13px}
+.stage{height:min(40vh,300px);background:#0E1630;border-radius:18px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.stage>div{position:relative;overflow:hidden}.stage img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+#frame{position:absolute;border:2px solid #fff;box-shadow:0 0 0 2000px rgba(14,22,48,.62);cursor:move;touch-action:none}
+#frame i{position:absolute;width:40px;height:40px;margin:-20px;touch-action:none;display:grid;place-items:center}
+#frame i::after{content:'';width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--blue)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#tools button{min-height:64px;line-height:1.3}
+.chips{display:flex;gap:6px}.chips button{flex:1 1 auto;padding:0 8px;font-size:13px}
+label{font-size:14px;color:var(--mute)}
+input[inputmode]{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:18px;font-weight:700;background:#fff;color:var(--ink)}
+#target{border:2px solid var(--blue);font-size:22px}
+.err{background:#FFF1E8;color:#7C2D12;border-radius:14px;padding:12px 14px;font-size:14px}
+.view{height:min(58vh,420px);background:#DCE3F2;border-radius:18px;overflow:auto;display:flex}
+.view img{margin:auto;max-width:100%;max-height:100%;display:block}
+.view.full img{max-width:none;max-height:none}
+.list button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;border:0;border-bottom:1px solid #EEF1F7;border-radius:0;padding:8px 12px;background:#fff;color:var(--ink);font-weight:500}
+.list button[aria-pressed=true]{background:#EAF0FF;color:var(--ink)}
+.list img{width:40px;height:40px;object-fit:cover;border-radius:8px}.list b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list strong{color:#0B5F55;white-space:nowrap}.list strong.bad{color:#9A3412}
+.box{background:#fff;border:1px solid #E3E7F1;border-radius:14px;padding:12px;font-size:14px}
+.box b{display:block;font-size:20px}.after{background:#E3F5F1;border-color:#BFE5DD;color:#0B5F55}
+.bar{height:12px;border-radius:9px;background:#E3E7F1;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue)}
+#chips,.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#chips button,.five button{padding:0;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;list-style:none;margin:0;padding:0;font-size:13px;font-weight:700;color:var(--mute)}
+.steps li{border-top:4px solid #DDE2EE;padding-top:6px}.steps li.on{border-color:var(--blue);color:var(--deep)}
+.ask{font-size:16px;font-weight:800;margin:0}
+#tools button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;font-size:14px}
+#tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tools small{font-size:13px;font-weight:500;line-height:1.3}
+.foot{position:sticky;bottom:0;margin:0 -16px;padding:12px 16px;background:var(--bg);border-top:1px solid var(--line);z-index:3}.foot .go{width:100%}
+.link{border:0;background:transparent;color:var(--deep);text-align:left;padding:0}
+.good{background:#0B6B60;color:#fff;border-radius:14px;padding:12px 14px;font-weight:700}
+.toast{display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:14px;padding:6px 8px 6px 14px;font-size:14px}.toast button{border:0;background:transparent;color:#BFD0FF;margin-left:auto}
+.col{display:flex;flex-direction:column;gap:14px}
+.choice button{min-height:60px;text-align:left;line-height:1.3;padding:8px 12px}.choice small{display:block;font-size:13px;font-weight:500}
+#fstage{background:#0E1630;border-radius:18px;padding:16px;display:flex;justify-content:center}
+#fbox{position:relative;overflow:hidden;background:#fff;touch-action:none;cursor:grab}
+#fbox canvas{position:absolute;max-width:none}#fbox svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#fband{position:absolute;left:0;right:0;bottom:0;background:#fff;color:#000;text-align:center;font-family:Arial,sans-serif;font-weight:700;line-height:1.15;overflow:hidden;white-space:nowrap;pointer-events:none}
+input[type=range]{width:100%;height:44px;accent-color:var(--blue);margin:0}
+.tick{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:700;color:var(--ink);cursor:pointer}.tick input{width:24px;height:24px;accent-color:var(--blue);flex:none}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}.checks li{display:flex;gap:10px;font-weight:700}
+.checks span{flex:none;width:24px;height:24px;border-radius:50%;background:#0B6B60;color:#fff;display:grid;place-items:center;font-size:14px}.checks .no span{background:#9A3412}
+.checks small{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+#fshow{display:grid;place-items:center;background:#DCE3F2;border-radius:18px;padding:16px;min-height:220px}#fshow img{max-width:100%;max-height:340px;display:block;box-shadow:0 2px 10px rgba(20,26,46,.25)}
+#top{display:flex;align-items:center;gap:10px;min-height:48px}#top h1{flex:1}
+.icon{width:44px;height:44px;min-height:44px;padding:0;flex:none;display:grid;place-items:center}.icon svg,.tile svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.logo{width:40px;height:40px;border-radius:12px;background:var(--blue);display:grid;place-items:center;flex:none}
+.hero{background:#0E2A6B;color:#fff;border-radius:18px;padding:16px 18px;display:flex;align-items:center;gap:14px}.hero b{display:block;font-size:28px;line-height:1.15}.hero span{font-size:14px;color:#D5DEF7}.hero p{font-size:14px;color:#D5DEF7;text-align:right}
+.tile:last-child:nth-child(odd){grid-column:1/-1;min-height:96px}
+.slide i{width:35%;animation:slide 1.2s ease-in-out infinite alternate}@keyframes slide{to{transform:translateX(186%)}}@media(prefers-reduced-motion:reduce){.slide i{width:100%;animation:none}}
+.sup{width:100%;border-top:1px solid var(--line);padding-top:12px;font-size:14px}.sup b{display:block;margin-bottom:8px}.sup div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}.sup span{background:#EAF0FF;color:var(--deep);border-radius:9px;padding:3px 10px;font-weight:700}
+#ctypes button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;border:0;border-bottom:1px solid #EEF1F7;border-radius:0;text-align:left;font-size:16px}#ctypes button:last-child{border-bottom:0}
+#ctypes i{font-style:normal;width:22px;color:var(--mute);font-weight:700;flex:none}#ctypes small{display:block;font-size:13px;font-weight:500;color:var(--mute)}#ctypes [aria-pressed=true] :is(i,small){color:#fff}#ctypes em{font-style:normal;font-size:13px;font-weight:700;background:#EEF1F7;color:#3B4560;border-radius:9px;padding:3px 9px;flex:none}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:8px;min-height:124px;padding:14px;border-radius:16px;font-size:16px;line-height:1.25}.tile svg{width:28px;height:28px;color:var(--blue)}.tile small{font-size:13px;font-weight:500;color:var(--mute);line-height:1.35}
+.tile:hover{border-color:var(--blue)}
+.preset{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid #EEF1F7}.preset:last-child{border-bottom:0}.preset div{flex:1}.preset b{display:block;overflow-wrap:anywhere}.preset small{font-size:13px;color:var(--mute)}
+.card.flat{padding:0;gap:0;overflow:hidden}
+dialog{border:0;border-radius:18px;padding:18px;width:min(92vw,400px);color:var(--ink);background:#fff}dialog::backdrop{background:rgba(14,22,48,.55)}
+#cpage{background:#DCE3F2;border-radius:18px;padding:14px;height:min(46vh,340px)}
+#cpage canvas{display:block;width:100%;height:100%;object-fit:contain}
+.pages{display:flex;gap:12px;overflow-x:auto;padding:4px 4px 10px}.pages figure{margin:0;flex:none;text-align:center;font-size:13px;color:var(--mute)}.pages img{height:300px;width:auto;display:block;box-shadow:0 1px 6px rgba(20,26,46,.3);background:#fff}
+#cchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#cchips button{padding:0}
+.txt{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;color:var(--ink);font-size:16px}
+#ratios{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}#ratios button{padding:0}
+#sizes button{min-height:58px;line-height:1.35;padding:6px 8px}
+.hero .grow{flex:1 0 auto}.hero p{flex:0 1 auto}
+</style>
+</head>
+<body>
+<p id="old" style="display:none;padding:24px;font:18px/1.5 sans-serif">PicTrim needs a newer Android System WebView. Open Play Store, search for "Android System WebView", update it, then open PicTrim again.</p>
+<script>window.onerror=function(){if(!window.started)document.getElementById('old').style.display='block'}</script>
+<main>
+<header id="top"><button class="icon" id="back" aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><span class="logo" id="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><rect x="8" y="10" width="8" height="6" rx="1" fill="#fff"/></svg></span><h1 id="title" tabindex="-1">PicTrim</h1><button class="icon" id="gear" data-open="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg></button></header>
+<input type="file" id="file" accept="image/*,.heic,.heif" hidden aria-label="Choose photos">
+<ol class="steps" id="steps"><li>1. Choose photo</li><li>2. Set size</li><li>3. Check and save</li></ol>
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button data-act="undo">Undo</button></div>
+<p class="err" id="err" role="alert" hidden></p>
+<div class="card" id="wait" role="status" hidden><p id="waitText" style="font-weight:700"></p><div class="bar slide"><i></i></div></div>
+
+<section id="home" class="col">
+<div class="hero"><div class="grow"><span>Space you have saved</span><b id="savedBytes">0 KB</b></div><p>Free, no ads<br>Photos stay on your device</p></div>
+<div class="tiles" id="tiles"></div>
+</section>
+
+<section id="presets" class="col" hidden>
+<h3 class="ask">Ready to use</h3><div class="card flat" id="ready"></div>
+<h3 class="ask">Saved by you</h3><div class="card flat" id="mine"></div>
+</section>
+
+<section id="settings" class="col" hidden>
+<div class="card"><h3 class="ask">Language</h3><div class="tabs"><button data-lang="en">English</button><button data-lang="hi">हिन्दी</button></div></div>
+<div class="card"><h3 class="ask">Size limit to start with</h3><p class="note">New photos open with this limit. You can still change it each time.</p><div class="five" id="limits"></div></div>
+<div class="card"><h3 class="ask">Your data</h3><p class="note">Your presets and settings are kept only on this device. Your photos are never uploaded.</p><button id="wipe" style="color:#9A3412">Delete presets and settings</button></div>
+</section>
+
+<dialog id="ask"><form method="dialog" class="col"><h2>Save these settings</h2><label>Name<input class="txt" id="askName" maxlength="40" autocomplete="off"></label><div class="two"><button value="no">Cancel</button><button value="yes" class="go" style="min-height:44px;font-size:14px;border-radius:12px">Save</button></div></form></dialog>
+
+<section id="edit" hidden style="display:flex;flex-direction:column;gap:16px">
+<div class="card pick" id="empty"><h2 id="emptyHead"></h2><button class="go" data-act="add" style="width:100%">Choose from this device</button></div>
+<div id="work" style="display:flex;flex-direction:column;gap:14px">
+<div><p id="count" style="font-weight:700;font-size:14px;margin-bottom:6px"></p><div class="strip" id="strip"></div></div>
+<div class="row"><div class="grow"><h2 id="name" data-raw></h2><p class="note" id="meta"></p></div><button data-act="del" style="color:#9A3412">Remove</button></div>
+<div class="stage" id="stage"></div>
+<h3 class="ask" id="toolsAsk">What do you want to do?</h3>
+<div class="three" id="tools"><button data-set="method" data-v="original"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg><span>Original compress</span><small>Full photo, smaller file</small></button><button data-set="method" data-v="crop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/></svg><span>Crop + compress</span><small>Cut out one part</small></button><button data-set="method" data-v="resize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Resize + compress</span><small>Set width and height</small></button></div>
+<div id="cropP"><div class="chips" id="ratios"></div><p class="note" style="margin-top:8px">Only the part inside the box is kept. Drag the box to move it, pull a corner to change it.</p>
+<div class="three" style="margin-top:10px"><button data-act="ccw">Rotate left</button><button data-act="cw">Rotate right</button><button data-act="flip">Flip</button></div>
+<label style="display:block;margin-top:10px">Straighten: <span id="tiltText">0°</span><input type="range" id="tilt" min="-15" max="15" step="0.5"></label></div>
+<div id="resizeP" style="display:flex;flex-direction:column;gap:10px">
+<div class="tabs" id="rus"><button data-ru="px">Pixels</button><button data-ru="pct">Percent</button><button data-ru="cm">Print size</button></div>
+<div id="pctP" style="display:flex;flex-direction:column;gap:10px"><div class="three" id="pcts"></div><label>Or type a percent<input inputmode="numeric" id="pctIn"></label></div>
+<div id="cmP" class="row" style="align-items:end"><label class="grow">Width (cm)<input inputmode="decimal" id="cmw"></label><label class="grow">Height (cm)<input inputmode="decimal" id="cmh"></label><label class="grow">Dots per inch<input inputmode="numeric" id="dpi"></label></div>
+<div id="pxP" style="display:flex;flex-direction:column;gap:10px"><div class="two" id="sizes"></div><p style="font-weight:700;font-size:14px">Or type your own size</p>
+<div class="row" style="align-items:end"><label class="grow">Width (px)<input inputmode="numeric" id="rw"></label><button data-act="lock" id="lock" style="height:52px"></button><label class="grow">Height (px)<input inputmode="numeric" id="rh"></label></div></div>
+<p class="note" id="resizeNote"></p></div>
+<div class="card">
+<div id="exactP" style="display:flex;flex-direction:column;gap:10px"><h3 class="ask" id="limitAsk">What is the KB limit on your form?</h3><p class="note">The photo is made smaller than this.</p>
+<div id="chips"></div>
+<label for="target" style="color:var(--ink);font-weight:700">Or type your own limit</label>
+<div class="row"><input inputmode="decimal" id="target"><div class="tabs" style="flex:none"><button data-set="unit" data-v="KB" style="width:52px;padding:0">KB</button><button data-set="unit" data-v="MB" style="width:52px;padding:0">MB</button></div></div>
+<button class="link" data-set="mode" data-v="quality">No limit? Choose by quality</button></div>
+<div id="qualityP" style="display:flex;flex-direction:column;gap:10px"><h3 class="ask">How good should the photo look?</h3>
+<div class="three" id="levels"><button data-set="level" data-v="0.9">Best</button><button data-set="level" data-v="0.75">Balanced</button><button data-set="level" data-v="0.5">Smallest</button></div>
+<button class="link" data-set="mode" data-v="exact">Set a KB limit instead</button></div>
+</div>
+<button data-act="all" id="all"></button>
+<button class="link" data-act="keep">Save these settings as a preset</button>
+<div class="foot"><button class="go" id="go" data-act="go"></button></div>
+</div>
+</section>
+
+<section id="form" class="col" hidden>
+<input type="file" id="ffile" accept="image/*,.heic,.heif" hidden aria-label="Choose a photo for the form">
+<h3 class="ask">What does your form need?</h3>
+<div class="two choice" id="ftypes"></div>
+<div id="fown" class="row" hidden><label class="grow">Width (px)<input inputmode="numeric" id="fw"></label><label class="grow">Height (px)<input inputmode="numeric" id="fh"></label></div>
+<div class="card pick" id="fempty"><h2 id="fhead"></h2><button class="go" data-f="pick" style="width:100%">Choose from this device</button><p class="note" id="ftip"></p></div>
+<div class="col" id="fwork">
+<div><div id="fstage"><div id="fbox" tabindex="0" role="group" aria-label="Photo position. Use the arrow keys to move it."></div></div>
+<p class="note" id="fguide" style="margin-top:8px"></p></div>
+<div class="row"><button data-f="out" aria-label="Zoom out" style="width:44px;flex:none;padding:0;font-size:22px">−</button><input type="range" id="fzoom" min="100" max="500" aria-label="Zoom"><button data-f="in" aria-label="Zoom in" style="width:44px;flex:none;padding:0;font-size:22px">+</button><button data-f="turn" style="flex:none">Rotate</button></div>
+<button data-f="pick">Change photo</button>
+<div class="card" id="fcleanCard"><label class="tick"><input type="checkbox" id="fclean">Make the paper white</label><p class="note">Removes shadows, so only the signature is seen.</p></div>
+<div class="card"><h3 class="ask">What file size does your form ask for?</h3>
+<div class="two" id="franges"></div>
+<div class="row" style="align-items:end"><label class="grow">From (KB)<input inputmode="decimal" id="fmin" placeholder="0"></label><label class="grow">To (KB)<input inputmode="decimal" id="fmax"></label></div>
+<p class="note">Leave From empty if your form has no smallest size.</p></div>
+<div class="card" id="fnameCard"><label class="tick"><input type="checkbox" id="fband1">Print name and date on the photo</label>
+<div id="fnameP" class="col"><label>Name<input id="fname" autocomplete="off" maxlength="40" style="width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;color:var(--ink)"></label><label>Date<input id="fdate" autocomplete="off" maxlength="20" style="width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;color:var(--ink)"></label></div>
+<p class="note" id="fnameNote">Only if your form asks for it.</p></div>
+<button class="link" data-act="keep">Save these settings as a preset</button>
+<div class="foot"><button class="go" data-f="make" id="fmake"></button></div>
+</div>
+</section>
+
+<section id="formDone" class="col" hidden>
+<div id="fshow"><img id="fimg" alt="Finished form photo"></div>
+<div class="card"><h2 id="fdoneHead"></h2><ul class="checks" id="fchecks"></ul></div>
+<div class="two"><button data-f="back">Change settings</button><button data-f="new">Start with a new photo</button></div>
+<div class="foot" id="fsave" hidden><button class="go" data-f="save">Save photo</button><button data-f="share" style="width:100%;margin-top:8px">Share</button><p class="note" id="fsaveNote" role="status"></p></div>
+</section>
+
+<section id="conv" class="col" hidden>
+<input type="file" id="cfile" accept="image/*,.heic,.heif" multiple hidden aria-label="Choose photos to convert">
+<div class="card pick" id="cempty"><h2>Choose up to 15 photos</h2><button class="go" data-c="pick" style="width:100%">Choose from this device</button><div class="sup"><b>Files you can choose</b><div><span>JPG</span><span>PNG</span><span>HEIC</span><span>WebP</span><span>GIF</span><span>BMP</span><span>AVIF</span><span>SVG</span></div><p class="note">TIFF, RAW and PDF files do not open here.</p></div></div>
+<div class="col" id="cwork">
+<div><p id="ccount" style="font-weight:700;font-size:14px;margin-bottom:6px"></p><div class="strip" id="cstrip"></div></div>
+<div><h3 class="ask" id="cask"></h3><p class="note">Most used first. Tap one.</p></div>
+<div class="card flat" id="ctypes" role="group" aria-labelledby="cask"></div>
+<p class="note" id="cnote"></p>
+<div id="cpage"></div>
+<div class="two"><button data-c="left" id="cleft">← Move earlier</button><button data-c="right" id="cright">Move later →</button><button data-c="turn">Rotate</button><button data-c="del" style="color:#9A3412">Remove</button></div>
+<div class="card" id="cshade"><label class="tick"><input type="checkbox" id="cclean"><span id="cwhite"></span></label><p class="note">Removes shadows and makes text clear. Do not use it on a face or colour photo.</p></div>
+<div class="card" id="cpaper"><h3 class="ask">Page size</h3><div class="two"><button data-c="page" data-v="a4">A4 paper</button><button data-c="page" data-v="photo">Same as photo</button></div>
+</div>
+<div class="card" id="climit"><h3 class="ask">Size limit for the whole PDF</h3><div id="cchips"></div><label>Or type your own limit (KB)<input inputmode="decimal" id="cmax" placeholder="No limit"></label></div>
+<label id="cnameL">File name<input class="txt" id="cname" maxlength="60" autocomplete="off"></label>
+<div class="foot"><button class="go" data-c="make" id="cmake"></button></div>
+</div>
+</section>
+
+<section id="convDone" class="col" hidden>
+<p class="good" id="cgood"></p><p class="err" id="cwarn" hidden></p>
+<div class="pages" id="cpages" tabindex="0" aria-label="Pages in the PDF"></div>
+<div class="card list" id="clist" style="padding:0;gap:0;overflow:hidden"></div>
+<div class="two"><button data-c="back">Change settings</button><button data-c="new">Start with new photos</button></div>
+<div class="foot" id="csave" hidden><button class="go" data-c="save" id="csaveBtn"></button><button data-c="share" style="width:100%;margin-top:8px">Share</button><p class="note" id="csaveNote" role="status"></p></div>
+</section>
+
+<section id="busy" class="card" hidden><div id="pct" style="font-size:52px;font-weight:800;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums">1%</div><div class="bar" role="progressbar" id="track" aria-label="Compressing" aria-valuemin="1" aria-valuemax="100"><i id="bar"></i></div><p id="busyText" style="text-align:center;font-weight:700"></p><button id="stop">Cancel</button></section>
+
+<section id="done" hidden style="display:flex;flex-direction:column;gap:14px">
+<div class="row"><div class="tabs grow"><button data-view="before">Before</button><button data-view="after">After</button></div><button data-act="zoom" id="zoom"></button></div>
+<div class="view" id="view" tabindex="0" aria-label="Photo preview"><img id="shown" alt=""></div>
+<p class="good" id="okay" hidden></p><p class="err" id="warn" hidden></p>
+<div class="two"><div class="box">Before<b id="bSize"></b><span id="bDim"></span></div><div class="box after">After<b id="aSize"></b><span id="aDim"></span></div></div>
+<div class="card list" id="list" style="padding:0;gap:0;overflow:hidden"></div>
+<p class="note" id="took"></p>
+<div class="two"><button data-act="back">Change settings</button><button data-act="new">Start with new photos</button></div>
+<div class="foot" id="save" hidden><button class="go" data-act="save" id="saveBtn"></button><button data-act="share" style="width:100%;margin-top:8px">Share</button><p class="note" id="saveNote" role="status"></p></div>
+</section>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+// ---- the Android side ----
+const APP = window.PicTrimAndroid || null, calls = {};
+window.pictrimDone = (id, ok, text) => { const c = calls[id]; delete calls[id]; if (c) ok ? c[0](text) : c[1](Object.assign(new Error(text), { code: text })); };
+const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', tif: 'image/tiff', pdf: 'application/pdf' };
+// Files cross over in pieces, so big ones do not fill the memory
+async function hand(name, blob) {
+  const id = APP.begin(name, MIME[name.split('.').pop().toLowerCase()] || 'application/octet-stream');
+  for (let i = 0; i < blob.size; i += 393216) APP.chunk(id, await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(blob.slice(i, i + 393216)); }));
+  return id;
+}
+const after = (id, act) => new Promise((ok, no) => { calls[id] = [ok, no]; act(); });
+const droid = APP && {
+  save: async ({ filename, data }) => { const id = await hand(filename, data); return after(id, () => APP.save(id)); },
+  share: async (list) => { const ids = []; for (const x of list) ids.push(await hand(x.filename, x.data)); APP.share(ids.join(',')); },
+};
+window.pictrimShared = async () => {
+  const list = JSON.parse(APP.shared()); if (!list.length) return;
+  const files = await Promise.all(list.map(async (x) => new File([await (await fetch(x.path)).blob()], x.name, { type: x.type })));
+  photos.forEach(drop); photos = []; sel = 0; open(files.length > 1 ? 'batch' : 'single'); add(files);
+};
+// The phone's back button. False means there is nowhere left to go back to.
+window.pictrimBack = () => { if ($('ask').open) { $('ask').close('no'); return true; } if (!tool) return false; goBack(); return true; };
+const RATIOS = { Free: 0, Passport: 35 / 45, Square: 1, '4:3': 4 / 3, '4:5': 4 / 5, '16:9': 16 / 9, A4: 210 / 297 };
+const SIZES = [['Passport photo', 413, 531], ['Square ID photo', 600, 600], ['A4 document', 1240, 1754], ['Signature', 400, 150]];
+const WEB = [['Half size', 0, 0], ['Full HD', 1920, 1080], ['Instagram post', 1080, 1350], ['Instagram story', 1080, 1920], ['YouTube thumbnail', 1280, 720], ['A4 document', 1240, 1754]];
+const BASE = { method: 'original', ratio: 'Free', rw: '413', rh: '531', lock: false, mode: 'exact', target: '50', unit: 'KB', level: '0.75' };
+let gone = null, clock = 0, photos = [], sel = 0, max = 1, view = 'after', full = false, drag = null, saver = null, job = 0;
+
+const TOOLS = {
+  single: { name: 'Single compress', note: 'One photo under your KB limit', max: 1, set: {}, icon: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>' },
+  batch: { name: 'Batch compress', note: 'Up to 15 photos, each with its own settings', max: 15, set: {}, icon: '<rect x="7" y="7" width="14" height="14" rx="2"/><path d="M3 17V5a2 2 0 0 1 2-2h12"/>' },
+  form: { name: 'Passport and form photo', note: 'Exact size, KB range and signature', icon: '<rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 18c1-2.5 3-3.5 5-3.5s4 1 5 3.5"/>' },
+  resize: { name: 'Resize', note: 'Pixels, percent or print size', max: 1, set: { method: 'resize', mode: 'quality', level: '0.9', lock: true }, icon: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>' },
+  crop: { name: 'Crop and rotate', note: 'Cut, turn, flip and straighten', max: 1, set: { method: 'crop', mode: 'quality', level: '0.9' }, icon: '<path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/>' },
+  convert: { name: 'Photo converter', note: 'JPG, PNG, PDF and more', icon: '<path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>' },
+  presets: { name: 'My presets', note: 'Your saved settings, one tap', icon: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>' },
+  settings: { name: 'Settings' },
+};
+// Kept on this device only.
+const prefs = { saved: 0, presets: [], limit: '50', lang: 'en' };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('pictrim') || '{}')); } catch (e) {}
+const keep = () => { try { localStorage.setItem('pictrim', JSON.stringify(prefs)); } catch (e) {} };
+let tool = '', last = '', start = null, ru = 'px';
+const freshSet = () => ({ ...BASE, target: prefs.limit, ...TOOLS[tool].set, ...start });
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const fmt = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(b < 102400 ? 1 : 0) + ' KB';
+// 1 KB is counted as 1000 bytes for the limit, so the file passes on every website
+const limitOf = (c) => { const n = parseFloat(c.target.replace(',', '.')); return n > 0 ? n * (c.unit === 'MB' ? 1e6 : 1e3) : 0; };
+const badSize = (c) => !(+c.rw > 0 && +c.rh > 0 && +c.rw <= 6000 && +c.rh <= 6000);
+const bad = (p) => (p.set.mode === 'exact' && !limitOf(p.set)) || (p.set.method === 'resize' && badSize(p.set));
+const cropBox = (p, name) => {
+  const r = RATIOS[name]; let w = .8, h = .8;
+  if (r) { h = w * p.w / (r * p.h); if (h > .8) { h = .8; w = h * r * p.h / p.w; } }
+  return { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+};
+// HEIC is the photo type of iPhones and some Android phones. Chrome cannot read it, so Android opens it for us.
+const HEIC_READER = '';
+let reader = null, waiting = 0;
+const isHeic = async (f) => { const b = new Uint8Array(await f.slice(0, 40).arrayBuffer()), t = String.fromCharCode(...b); return t.slice(4, 8) === 'ftyp' && /hei[cxms]|hev[cxms]|mif1|msf1/.test(t.slice(8)); };
+async function openImage(f) {
+  const show = async (blob) => {
+    const url = URL.createObjectURL(blob), img = new Image(); img.src = url;
+    try { await img.decode(); if (!img.naturalWidth) throw new Error('no size'); return { url, img }; } catch (e) { URL.revokeObjectURL(url); throw e; }
+  };
+  try { return await show(f); } catch (e) { if (!await isHeic(f)) throw new Error('Could not open ' + f.name + '. This type of file is not supported.'); }
+  waiting++; $('waitText').textContent = APP || reader ? 'Opening HEIC photo' : 'Getting ready for HEIC photos. Only the first time takes longer.'; $('wait').hidden = false;
+  try {
+    if (APP) {
+      const id = await hand('photo.heic', f);
+      try { await after(id, () => APP.decode(id)); } catch (e) { throw new Error(e.message === 'old' ? 'This Android version cannot open HEIC photos. It needs Android 9 or newer.' : 'Could not open ' + f.name + '. The HEIC file looks damaged.'); }
+      return { ...await show(await (await fetch('/made/' + id)).blob()), heic: true };
+    }
+    let lib;
+    try { lib = await (reader = reader || import(HEIC_READER)); } catch (e) { reader = null; throw new Error('Could not get the HEIC reader. Check your internet and try again.'); }
+    $('waitText').textContent = 'Opening HEIC photo';
+    let jpg; try { jpg = await lib.heicTo({ blob: f, type: 'image/jpeg', quality: .95 }); } catch (e) { throw new Error('Could not open ' + f.name + '. The HEIC file looks damaged.'); }
+    return { ...await show(jpg), heic: true };
+  } finally { if (!--waiting) $('wait').hidden = true; }
+}
+const say = (t) => { $('err').textContent = t; $('err').hidden = !t; };
+
+async function add(files) {
+  const mine = tool;
+  forget();
+  say('');
+  let list = [...files], notes = [];
+  if (max === 1) { photos.forEach(drop); photos = []; list = list.slice(0, 1); }
+  const room = max - photos.length;
+  if (list.length > room) { notes.push('Only 15 photos fit in one batch. The rest were left out.'); list = list.slice(0, room); }
+  const from = photos[sel];
+  for (const f of list) {
+    try {
+      const { url, img } = await openImage(f);
+      if (mine !== tool) { URL.revokeObjectURL(url); return; }
+      const p = { name: f.name, file: f, url, img, w: img.naturalWidth, h: img.naturalHeight, orig: img, t: { r: 0, flip: false, tilt: 0 }, set: freshSet(), pct: '50' };
+      if (tool === 'resize' && !(start && start.rw)) { p.set.rw = String(Math.max(1, Math.round(p.w / 2))); p.set.rh = String(Math.max(1, Math.round(p.h / 2))); }
+      if (from) { p.set.method = from.set.method; p.set.ratio = from.set.ratio; }
+      p.crop = cropBox(p, p.set.ratio);
+      photos.push(p); sel = photos.length - 1;
+    } catch (e) { notes.push(e.message); }
+  }
+  if (list.length > 1) sel = photos.length - list.length < 0 ? 0 : Math.max(0, photos.length - list.length);
+  say(notes.join(' ')); draw();
+}
+const step3 = (n) => [...$('steps').children].forEach((li, i) => { li.className = i <= n ? 'on' : ''; if (i === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+const drop = (p) => { URL.revokeObjectURL(p.url); if (p.first) URL.revokeObjectURL(p.first); if (p.out) URL.revokeObjectURL(p.out.url); };
+
+function forget() { clearTimeout(clock); if (gone) drop(gone.p); gone = null; $('toast').hidden = true; $('toast').querySelector('button').hidden = false; }
+
+function draw() {
+  const p = photos[sel];
+  $('file').multiple = max > 1;
+  $('emptyHead').textContent = max > 1 ? 'Choose up to 15 photos' : 'Choose one photo';
+  $('empty').hidden = !!p; $('work').hidden = !p;
+  step3(p ? 1 : 0);
+  if (!p) return;
+  const c = p.set;
+  $('name').textContent = p.name;
+  $('meta').textContent = (photos.length > 1 ? 'Photo ' + (sel + 1) + ' of ' + photos.length + ', ' : '') + fmt(p.file.size) + (photos.length > 1 ? '' : ', ' + p.w + ' × ' + p.h + ' px');
+  document.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', c[b.dataset.set] === b.dataset.v));
+  const solo = tool === 'resize' || tool === 'crop';
+  $('tools').hidden = $('toolsAsk').hidden = solo;
+  $('tiltText').textContent = p.t.tilt + '°'; $('tilt').value = p.t.tilt;
+  $('cropP').hidden = c.method !== 'crop'; $('resizeP').hidden = c.method !== 'resize';
+  $('exactP').hidden = c.mode !== 'exact'; $('qualityP').hidden = c.mode !== 'quality';
+  $('ratios').innerHTML = Object.keys(RATIOS).map((r) => `<button data-ratio="${r}" aria-pressed="${c.ratio === r}">${r}</button>`).join('');
+  if (tool !== 'resize') ru = 'px';
+  $('rus').hidden = tool !== 'resize'; $('pxP').hidden = ru !== 'px'; $('pctP').hidden = ru !== 'pct'; $('cmP').hidden = ru !== 'cm';
+  document.querySelectorAll('[data-ru]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ru === ru));
+  $('pcts').innerHTML = ['25', '50', '75'].map((v) => `<button data-pct="${v}" aria-pressed="${p.pct === v}">${v}%</button>`).join('');
+  $('sizes').innerHTML = sizeList(p).map((s, i) => `<button data-size="${i}" aria-pressed="${c.rw == s[1] && c.rh == s[2]}"><span>${s[0]}</span><br><span style="font-weight:500">${s[1]} × ${s[2]} px</span></button>`).join('');
+  for (const [id, v] of [['rw', c.rw], ['rh', c.rh], ['target', c.target], ['pctIn', p.pct]]) if ($(id).value !== v) $(id).value = v;
+  $('lock').textContent = 'Keep shape'; $('lock').setAttribute('aria-pressed', c.lock);
+  sizeNote();
+  stage(); light();
+}
+const sizeList = (p) => tool === 'resize' ? WEB.map((x) => x[1] ? x : [x[0], Math.max(1, Math.round(p.w / 2)), Math.max(1, Math.round(p.h / 2))]) : SIZES;
+function sizeNote() {
+  const p = photos[sel], c = p.set; if (c.method !== 'resize') return;
+  const ok = !badSize(c), o = ok ? plan(p) : null;
+  $('resizeNote').textContent = !ok ? 'Type a width and height from 1 to 6000.' : 'New size: ' + o.w + ' × ' + o.h + ' px. ' + (o.w > p.w * 1.05 || o.h > p.h * 1.05 ? 'This is bigger than your photo, so it may look soft.' : c.lock ? 'Nothing is cut.' : 'Extra edges are cut, never stretched.');
+}
+// Turns, flips and straightens. Always starts from the first photo, so quality is not lost step by step.
+async function turn(p, o) {
+  const spun = 'r' in o; Object.assign(p.t, o); const { r, flip, tilt } = p.t, my = p.spin = (p.spin || 0) + 1;
+  const w = p.orig.naturalWidth, h = p.orig.naturalHeight, k = Math.min(1, Math.sqrt(16e6 / (w * h)));
+  if (!p.first) p.first = p.url; else if (p.url !== p.first) URL.revokeObjectURL(p.url);
+  if (!r && !flip && !tilt) { p.img = p.orig; p.url = p.first; p.w = w; p.h = h; p.turned = false; }
+  else {
+    const W = Math.round((r % 2 ? h : w) * k), H = Math.round((r % 2 ? w : h) * k), cv = sheet(W, H), g = cv.getContext('2d', { willReadFrequently: true }), a = tilt * Math.PI / 180, z = cover(W, H, tilt);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.translate(W / 2, H / 2); g.rotate(a); g.scale(flip ? -z : z, z); g.rotate(r * Math.PI / 2); g.drawImage(p.orig, -w * k / 2, -h * k / 2, w * k, h * k);
+    const q = Math.min(1, 1600 / Math.max(W, H)), small = await encode(paint(cv, 0, 0, W, H, Math.round(W * q), Math.round(H * q)), .88);
+    if (my !== p.spin) return;
+    p.img = cv; p.w = W; p.h = H; p.url = URL.createObjectURL(small); p.turned = true;
+  }
+  if (spun) p.crop = cropBox(p, p.set.ratio);
+  if (photos[sel] === p) draw();
+}
+const cover = (w, h, deg) => { const a = Math.abs(deg) * Math.PI / 180; return Math.cos(a) + Math.sin(a) * Math.max(w / h, h / w); };
+// The parts that change while typing
+function light() {
+  const c = photos[sel].set, many = photos.length > 1;
+  $('chips').innerHTML = ['17 KB', '20 KB', '50 KB', '100 KB', '200 KB'].map((t) => `<button data-kb="${t}" aria-pressed="${c.target + ' ' + c.unit === t}">${t}</button>`).join('');
+  $('strip').hidden = max === 1;
+  const at = $('strip').scrollLeft;
+  $('strip').innerHTML = (photos.length < max ? '<div><button class="add" data-act="add">+ Add</button></div>' : '') + photos.map((p, i) => `<div><button data-pick="${i}" aria-pressed="${i === sel}" aria-label="${esc(p.name)}"><img src="${p.url}" alt=""></button><b>${{ original: 'Original', crop: 'Crop', resize: 'Resize' }[p.set.method]}</b>${bad(p) ? 'No size' : p.set.mode === 'exact' ? esc(p.set.target) + ' ' + p.set.unit : { 0.9: 'Best', 0.75: 'Balanced', 0.5: 'Smallest' }[p.set.level]}</div>`).join('');
+  $('strip').scrollLeft = at;
+  // Keep the chosen photo in view when the row is long
+  const chosen = $('strip').querySelector('[aria-pressed=true]');
+  if (chosen && max > 1) { const r = chosen.getBoundingClientRect(), v = $('strip').getBoundingClientRect(); if (r.right > v.right) $('strip').scrollLeft += r.right - v.right + 40; else if (r.left < v.left) $('strip').scrollLeft -= v.left - r.left + 40; }
+  $('count').hidden = max === 1; $('count').textContent = photos.length + ' of ' + max + ' photos. Tap a photo to set it.';
+  $('all').textContent = 'Use these settings for all ' + photos.length + ' photos';
+  $('all').hidden = !many || photos.every((p) => JSON.stringify(p.set) === JSON.stringify(c));
+  const b = photos.find(bad);
+  $('go').textContent = b ? 'Check the size for ' + b.name : many ? 'Compress ' + photos.length + ' photos' : tool === 'resize' ? 'Resize photo' : tool === 'crop' ? 'Crop photo' : 'Compress photo';
+}
+function stage() {
+  const p = photos[sel], el = $('stage'), W = el.clientWidth, H = el.clientHeight - 24, k = Math.min(W / p.w, H / p.h);
+  el.innerHTML = `<div style="width:${p.w * k}px;height:${p.h * k}px"><img src="${p.url}" alt="" draggable="false">${p.set.method === 'crop' ? '<div id="frame"><i data-corner="nw" style="left:0;top:0"></i><i data-corner="ne" style="left:100%;top:0"></i><i data-corner="sw" style="left:0;top:100%"></i><i data-corner="se" style="left:100%;top:100%"></i></div>' : ''}</div>`;
+  if (p.set.method === 'crop') place();
+}
+function place() {
+  const c = photos[sel].crop, s = $('frame').style;
+  s.left = c.x * 100 + '%'; s.top = c.y * 100 + '%'; s.width = c.w * 100 + '%'; s.height = c.h * 100 + '%';
+}
+$('stage').addEventListener('pointerdown', (e) => {
+  const f = e.target.closest('#frame'); if (!f) return;
+  e.preventDefault(); const r = f.parentNode.getBoundingClientRect();
+  try { $('stage').setPointerCapture(e.pointerId); } catch (x) {}
+  drag = { k: e.target.dataset.corner || '', x: e.clientX, y: e.clientY, c: { ...photos[sel].crop }, W: r.width, H: r.height };
+});
+$('stage').addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const p = photos[sel], c = drag.c, dx = (e.clientX - drag.x) / drag.W, dy = (e.clientY - drag.y) / drag.H;
+  if (!drag.k) p.crop = { ...c, x: Math.min(1 - c.w, Math.max(0, c.x + dx)), y: Math.min(1 - c.h, Math.max(0, c.y + dy)) };
+  else {
+    const west = drag.k[1] === 'w', north = drag.k[0] === 'n', mw = west ? c.x + c.w : 1 - c.x, mh = north ? c.y + c.h : 1 - c.y, r = RATIOS[p.set.ratio];
+    let w = Math.min(mw, Math.max(.1, c.w + (west ? -dx : dx))), h = Math.min(mh, Math.max(.05, c.h + (north ? -dy : dy)));
+    if (r) { h = w * p.w / (r * p.h); if (h > mh) { h = mh; w = h * r * p.h / p.w; } }
+    p.crop = { x: west ? c.x + c.w - w : c.x, y: north ? c.y + c.h - h : c.y, w, h };
+  }
+  place();
+});
+for (const t of ['pointerup', 'pointercancel']) $('stage').addEventListener(t, () => { drag = null; });
+let wide = 0;
+const sizer = new ResizeObserver(() => { const w = $('stage').clientWidth; if (w && w !== wide && photos[sel]) { wide = w; stage(); } });
+sizer.observe($('stage'));
+
+// ---- the real work ----
+function plan(p) {
+  const c = p.set; let part = { x: 0, y: 0, w: 1, h: 1 }, w = p.w, h = p.h;
+  if (c.method === 'crop') { part = p.crop; w = part.w * p.w; h = part.h * p.h; }
+  if (c.method === 'resize') {
+    if (c.lock) { const k = Math.min(c.rw / p.w, c.rh / p.h); w = p.w * k; h = p.h * k; }
+    else {
+      w = +c.rw; h = +c.rh; const k = Math.min(p.w / w, p.h / h);
+      part = { w: w * k / p.w, h: h * k / p.h }; part.x = (1 - part.w) / 2; part.y = (1 - part.h) / 2;
+    }
+  }
+  const k = Math.min(1, Math.sqrt(16e6 / (w * h)));
+  return { part, w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+}
+const sheet = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
+// Shrinks in halves, which keeps small text and edges clean. src is the photo or an already smaller copy of it.
+function paint(src, sx, sy, sw, sh, w, h) {
+  const first = src; let cv;
+  for (;;) {
+    const last = sw / 2 <= w || sh / 2 <= h, tw = last ? w : Math.round(sw / 2), th = last ? h : Math.round(sh / 2);
+    cv = sheet(tw, th);
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, tw, th);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(src, sx, sy, sw, sh, 0, 0, tw, th);
+    if (src !== first) src.width = 0;
+    if (last) return cv;
+    src = cv; sx = sy = 0; sw = tw; sh = th;
+  }
+}
+const encode = (cv, q) => new Promise((ok, no) => cv.toBlob((b) => b ? ok(b) : no(new Error('The JPG could not be made. Try a smaller photo.')), 'image/jpeg', q));
+// step(x) reports real progress for this photo, from 0 to 1, and lets the screen update
+async function compress(p, step) {
+  const c = p.set, { part, w: W, h: H } = plan(p);
+  const jpg = p.file.type === 'image/jpeg' && !p.turned, limit = c.mode === 'exact' ? limitOf(c) : Infinity;
+  if (c.mode === 'exact' && c.method === 'original' && jpg && p.file.size <= limit) return { blob: p.file, w: p.w, h: p.h, same: true };
+  await step(.05);
+  const crop = [part.x * p.w, part.y * p.h, part.w * p.w, part.h * p.h];
+  if (c.mode === 'quality') {
+    const cv = paint(p.img, ...crop, W, H); await step(.6);
+    const blob = await encode(cv, +c.level); cv.width = 0;
+    return c.method === 'original' && jpg && blob.size >= p.file.size ? { blob: p.file, w: p.w, h: p.h, same: true } : { blob, w: W, h: H };
+  }
+  const fixed = c.method === 'resize', low = fixed ? .05 : .6;
+  let w = W, h = H, base = null, cv;
+  if (!fixed && W * H > 6e5 && limit / (W * H) < .08) {
+    // A small copy tells how many pixels the limit can hold, so big sizes that cannot fit are never tried
+    const k = Math.sqrt(3e5 / (W * H)), small = paint(p.img, ...crop, Math.round(W * k), Math.round(H * k));
+    await step(.4);
+    const t = await encode(small, low), room = Math.min(1, Math.sqrt(limit / t.size * 1.5) * k);
+    small.width = 0; w = Math.max(1, Math.round(W * room)); h = Math.max(1, Math.round(H * room));
+    await step(.45);
+  }
+  base = paint(p.img, ...crop, w, h); cv = base; await step(.65);
+  for (let round = 0; ; round++) {
+    const floor = await encode(cv, low); await step(Math.min(.85, .7 + round * .04));
+    if (floor.size > limit) {
+      if (fixed || round > 11 || Math.min(w, h) < 24) return { blob: floor, w, h, over: true };
+      const k = Math.max(.12, Math.min(.95, Math.sqrt(limit / floor.size) * .985));
+      w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+      cv = paint(base, 0, 0, base.width, base.height, w, h); continue;
+    }
+    // Raise the quality until the file is just under the limit
+    let a = low, b = .92, sa = floor.size, sb = 0, best = floor;
+    const near = limit * (w * h > 3e6 ? .92 : .96);
+    for (let i = 0; i < 6 && best.size < near; i++) {
+      // First try the top quality, then guess the next one from the two sizes already known
+      const m = i ? a + (b - a) * Math.min(.9, Math.max(.1, Math.log(limit * .98 / sa) / Math.log(sb / sa))) : b;
+      const t = await encode(cv, m); await step(.86 + i * .02);
+      if (t.size <= limit) { best = t; a = m; sa = t.size; if (!i) break; } else { b = m; sb = t.size; }
+    }
+    return { blob: best, w, h };
+  }
+}
+// The number on screen glides to the real progress and never goes back
+let goal = 1, seen = 1, glide = 0;
+function showPct() {
+  const n = Math.min(100, Math.max(1, Math.floor(seen)));
+  $('pct').textContent = n + '%'; $('bar').style.width = n + '%'; $('track').setAttribute('aria-valuenow', n);
+}
+function startPct() {
+  goal = seen = 1; showPct(); clearInterval(glide);
+  glide = setInterval(() => { if (seen < goal) { seen = Math.min(goal, seen + Math.max(1, (goal - seen) / 4)); showPct(); } }, 30);
+}
+const breathe = () => new Promise((r) => setTimeout(r, 0));
+async function endPct() {
+  goal = 100; const t = performance.now();
+  while (seen < 100 && performance.now() - t < 500) await new Promise((r) => setTimeout(r, 20));
+  clearInterval(glide); seen = 100; showPct(); await new Promise((r) => setTimeout(r, 120));
+}
+async function go() {
+  const i = photos.findIndex(bad);
+  if (i >= 0) { sel = i; draw(); say(photos[i].set.method === 'resize' ? 'Type a width and height from 1 to 6000, and a file size.' : 'Type a file size first.'); return; }
+  forget(); say(''); const my = ++job, t0 = performance.now();
+  $('edit').hidden = true; $('busy').hidden = false; startPct(); scrollTo(0, 0);
+  for (let n = 0; n < photos.length; n++) {
+    const p = photos[n];
+    $('busyText').textContent = photos.length > 1 ? 'Compressing photo ' + (n + 1) + ' of ' + photos.length : tool === 'resize' ? 'Resizing your photo' : tool === 'crop' ? 'Cropping your photo' : 'Compressing your photo';
+    const step = async (x) => { if (my !== job) throw new Error('stopped'); goal = Math.max(goal, Math.min(99, (n + x) / photos.length * 100)); seen = Math.max(seen, Math.min(goal, seen + 3)); showPct(); await breathe(); };
+    await new Promise((r) => setTimeout(r, 20));
+    if (p.out) URL.revokeObjectURL(p.out.url); p.out = null; p.saved = false;
+    try { const o = await compress(p, step); if (my !== job) return; o.url = URL.createObjectURL(o.blob); p.out = o; } catch (e) { p.fail = e.message || 'This photo could not be compressed.'; }
+    if (my !== job) return;
+  }
+  const secs = ((performance.now() - t0) / 1000).toFixed(1);
+  await endPct(); if (my !== job) return; $('busy').hidden = true;
+  if (photos.some((p) => !p.out)) { $('edit').hidden = false; draw(); say(photos.find((p) => !p.out).name + ': ' + photos.find((p) => !p.out).fail); return; }
+  $('took').textContent = 'Took ' + secs + ' seconds on this device.';
+  sel = Math.max(0, photos.findIndex((p) => p.out.over)); step3(2); $('done').hidden = false; view = 'after'; full = false; $('saveNote').textContent = ''; result(); scrollTo(0, 0);
+}
+function result() {
+  const p = photos[sel], o = p.out;
+  document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
+  $('shown').src = view === 'after' ? o.url : p.url; $('shown').alt = p.name;
+  $('view').className = 'view' + (full ? ' full' : ''); $('zoom').textContent = full ? 'Zoom out' : 'Zoom in'; $('zoom').setAttribute('aria-pressed', full);
+  $('bSize').textContent = fmt(p.file.size); $('bDim').textContent = p.w + ' × ' + p.h + ' px';
+  $('aSize').textContent = fmt(o.blob.size); $('aDim').textContent = o.w + ' × ' + o.h + ' px';
+  const lim = p.set.mode === 'exact' ? p.set.target + ' ' + p.set.unit : '', tiny = !o.over && !o.same && p.set.method !== 'resize' && o.w * o.h < 25e4 && p.w * p.h > 1e6;
+  $('okay').hidden = o.over;
+  $('okay').textContent = o.same ? 'Already under ' + (lim || 'this size') + '. The photo was not changed.' : (lim ? 'Under ' + lim + '. ' : '') + Math.max(0, Math.round((1 - o.blob.size / p.file.size) * 100)) + '% smaller than before.';
+  if (!o.same && o.blob.size >= p.file.size) $('okay').textContent = (lim ? 'Under ' + lim + '. ' : '') + 'Your photo is ready.';
+  $('warn').hidden = !o.over && !tiny;
+  $('warn').textContent = o.over ? 'Not under ' + lim + ' yet. This width and height are too big for that limit. Tap Change settings and lower one of them.' : 'This limit is very small for this photo. Tap Zoom in and check that faces and text are clear.';
+  $('saveBtn').textContent = photos.every((x) => x.saved) ? 'Save again' : photos.length > 1 ? 'Save all ' + photos.length + ' photos' : 'Save photo';
+  $('list').hidden = photos.length < 2;
+  $('list').innerHTML = photos.map((x, i) => `<button data-row="${i}" aria-pressed="${i === sel}"><img src="${x.out.url}" alt=""><span class="grow"><b>${esc(x.name)}</b>${fmt(x.file.size)} before${x.saved ? ', saved' : ''}</span><strong class="${x.out.over ? 'bad' : ''}">${fmt(x.out.blob.size)}</strong></button>`).join('');
+}
+const outName = (p) => ({ filename: p.name.replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N} ._-]/gu, '_') + '_pictrim.jpg', data: p.out.blob });
+const why = (e) => e && e.code === 'permission' ? 'PicTrim needs permission to save. Tap Save and choose Allow.' : 'Could not save. Check that your phone has free space.';
+async function save() {
+  const b = $('saveBtn'); b.disabled = true;
+  try {
+    for (let i = 0; i < photos.length; i++) {
+      const p = photos[i]; if (photos.length > 1) $('saveNote').textContent = 'Saving ' + (i + 1) + ' of ' + photos.length;
+      await saver.save(outName(p)); if (!p.counted) { p.counted = true; count(p.file.size - p.out.blob.size); } p.saved = true;
+    }
+    $('saveNote').textContent = 'Saved in your Gallery, in the PicTrim folder.'; result();
+  } catch (e) { $('saveNote').textContent = why(e); }
+  b.disabled = false;
+}
+function put(o) { say(''); Object.assign(photos[sel].set, o); draw(); }
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset, p = photos[sel];
+  if (d.f || d.c || !p && !d.act) return;
+  if (d.act === 'keep') askPreset();
+  else if (d.act === 'cw') turn(p, { r: (p.t.r + 1) % 4 });
+  else if (d.act === 'ccw') turn(p, { r: (p.t.r + 3) % 4 });
+  else if (d.act === 'flip') turn(p, { flip: !p.t.flip });
+  else if (d.ru) { ru = d.ru; if (ru === 'pct') byPercent(p, p.pct); else if (ru === 'cm') byPrint(p); draw(); }
+  else if (d.pct) { byPercent(p, d.pct); draw(); }
+  else if (d.set) put({ [d.set]: d.v });
+  else if (d.pick) { sel = +d.pick; say(''); draw(); }
+  else if (d.ratio) { p.crop = cropBox(p, d.ratio); put({ ratio: d.ratio }); }
+  else if (d.size) put({ rw: String(sizeList(p)[d.size][1]), rh: String(sizeList(p)[d.size][2]), lock: false });
+  else if (d.kb) { const [target, unit] = d.kb.split(' '); put({ target, unit }); }
+  else if (d.view) { view = d.view; result(); }
+  else if (d.row) { sel = +d.row; result(); }
+  else if (d.act === 'add') $('file').click();
+  else if (d.act === 'undo') { photos.splice(Math.min(gone.at, photos.length), 0, gone.p); sel = photos.indexOf(gone.p); gone = null; $('toast').hidden = true; draw(); }
+  else if (d.act === 'del') { forget(); gone = { p, at: sel }; $('toastText').textContent = p.name + ' removed'; $('toast').hidden = false; clock = setTimeout(forget, 8000); photos.splice(sel, 1); sel = Math.max(0, Math.min(sel, photos.length - 1)); say(''); draw(); }
+  else if (d.act === 'all') { photos.forEach((x) => { if (x !== p) { x.set = { ...p.set }; x.crop = p.set.ratio === 'Free' ? { ...p.crop } : cropBox(x, p.set.ratio); } }); draw(); }
+  else if (d.act === 'lock') { const lock = !p.set.lock; put({ lock, ...(lock && +p.set.rw > 0 ? { rh: String(Math.max(1, Math.round(p.set.rw * p.h / p.w))) } : {}) }); }
+  else if (d.act === 'go') go();
+  else if (d.act === 'zoom') { full = !full; result(); }
+  else if (d.act === 'save') save();
+  else if (d.act === 'share') saver.share(photos.map(outName));
+  else if (d.act === 'back') { $('done').hidden = true; $('edit').hidden = false; draw(); }
+  else if (d.act === 'new') { photos.forEach(drop); photos = []; sel = 0; $('done').hidden = true; $('edit').hidden = false; draw(); }
+});
+function byPercent(p, v) { p.pct = String(v); const k = (+v || 0) / 100; Object.assign(p.set, { rw: String(Math.round(p.w * k)), rh: String(Math.round(p.h * k)), lock: true }); }
+function byPrint(p) {
+  const f = (id, d) => { if (!$(id).value) $(id).value = d; return parseFloat($(id).value.replace(',', '.')) || 0; }, dpi = f('dpi', '300');
+  Object.assign(p.set, { rw: String(Math.round(f('cmw', p.w < p.h ? '10' : '15') / 2.54 * dpi)), rh: String(Math.round(f('cmh', p.w < p.h ? '15' : '10') / 2.54 * dpi)), lock: false });
+}
+$('pctIn').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 3); byPercent(photos[sel], e.target.value); draw(); });
+for (const id of ['cmw', 'cmh', 'dpi']) $(id).addEventListener('input', (e) => {
+  e.target.value = e.target.value.replace(/[^0-9.,]/g, '').slice(0, 5); const n = (i) => parseFloat($(i).value.replace(',', '.')) || 0, p = photos[sel];
+  Object.assign(p.set, { rw: String(Math.round(n('cmw') / 2.54 * n('dpi'))), rh: String(Math.round(n('cmh') / 2.54 * n('dpi'))), lock: false }); sizeNote(); light();
+});
+$('tilt').addEventListener('input', (e) => { const p = photos[sel], v = +e.target.value; $('tiltText').textContent = v + '°'; const pic = $('stage').querySelector('img'); if (pic) pic.style.transform = `rotate(${v - p.t.tilt}deg) scale(${cover(p.w, p.h, v - p.t.tilt)})`; });
+$('tilt').addEventListener('change', (e) => turn(photos[sel], { tilt: +e.target.value }));
+$('file').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) add(f); });
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files; if (!f.length) return; if (!$('edit').hidden) add(f); else if (!$('form').hidden) formAdd(f[0]); else if (!$('conv').hidden) convAdd(f); });
+$('target').addEventListener('input', (e) => { e.target.value = photos[sel].set.target = e.target.value.replace(/[^0-9.,]/g, '').slice(0, 6); light(); });
+for (const id of ['rw', 'rh']) $(id).addEventListener('input', (e) => {
+  const p = photos[sel], c = p.set, v = e.target.value.replace(/[^0-9]/g, '').slice(0, 5); c[id] = e.target.value = v;
+  if (c.lock && +v > 0) { const o = id === 'rw' ? 'rh' : 'rw'; c[o] = $(o).value = String(Math.max(1, Math.round(id === 'rw' ? v * p.h / p.w : v * p.w / p.h))); }
+  sizeNote(); light();
+});
+
+// ---- form photo ----
+const TYPES = {
+  passport: { name: 'Passport photo', w: 413, h: 531, min: '20', max: '50', note: '35 × 45 mm' },
+  square: { name: 'Square photo', w: 600, h: 600, min: '20', max: '50', note: '2 × 2 inch' },
+  sign: { name: 'Signature', w: 400, h: 150, min: '10', max: '20', note: '400 × 150 px' },
+  own: { name: 'My own size', w: 200, h: 230, min: '20', max: '50', note: 'Type what the form says' },
+};
+const RANGES = [['10', '20'], ['20', '50'], ['50', '100'], ['100', '200']];
+const today = new Date(), two = (n) => String(n).padStart(2, '0');
+const F = { type: 'passport', w: 413, h: 531, min: '20', max: '50', raw: null, src: null, name: '', z: 1, cx: .5, cy: .5, clean: false, band: false, who: '', date: two(today.getDate()) + '-' + two(today.getMonth() + 1) + '-' + today.getFullYear(), out: null };
+const okSize = () => F.w >= 20 && F.h >= 20 && F.w <= 4000 && F.h <= 4000;
+const kb = (t) => parseFloat(String(t).replace(',', '.')) || 0;
+
+function showForm() { $('form').hidden = false; formDraw(); step3(F.raw ? 1 : 0); }
+async function formAdd(f) {
+  say(''); const mine = tool;
+  try {
+    const { url, img } = await openImage(f);
+    if (mine !== tool) { URL.revokeObjectURL(url); return; }
+    // Form photos are small, so a 2400 px copy is plenty and keeps everything quick
+    const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+    F.raw = paint(img, 0, 0, img.naturalWidth, img.naturalHeight, Math.max(1, Math.round(img.naturalWidth * k)), Math.max(1, Math.round(img.naturalHeight * k)));
+    F.name = f.name; F.size = f.size; F.counted = false; F.z = 1; F.cx = F.cy = .5; source(); formDraw(); step3(1); URL.revokeObjectURL(url);
+  } catch (e) { say(e.message); }
+}
+function source() { F.src = F.type === 'sign' && F.clean && F.raw ? whiten(F.raw) : F.raw; }
+// Divides every pixel by the paper around it, so shadows vanish and ink stays
+function whiten(cv, edge = 1600) {
+  const k = Math.min(1, edge / Math.max(cv.width, cv.height)), w = Math.round(cv.width * k), h = Math.round(cv.height * k), out = paint(cv, 0, 0, cv.width, cv.height, w, h);
+  const sw = Math.max(4, Math.round(w / 24)), sh = Math.max(4, Math.round(h / 24)), small = paint(out, 0, 0, w, h, sw, sh), sg = small.getContext('2d'), sd = sg.getImageData(0, 0, sw, sh), from = sd.data.slice();
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) for (let c = 0; c < 3; c++) {
+    let m = 0;
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const v = from[(Math.min(sh - 1, Math.max(0, y + j)) * sw + Math.min(sw - 1, Math.max(0, x + i))) * 4 + c]; if (v > m) m = v; }
+    sd.data[(y * sw + x) * 4 + c] = m;
+  }
+  sg.putImageData(sd, 0, 0);
+  const paper = sheet(w, h), pg = paper.getContext('2d', { willReadFrequently: true }); pg.imageSmoothingQuality = 'high'; pg.drawImage(small, 0, 0, w, h);
+  const g = out.getContext('2d'), d = g.getImageData(0, 0, w, h), p = pg.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < d.data.length; i += 4) for (let c = 0; c < 3; c++) d.data[i + c] = Math.max(0, Math.min(1, (d.data[i + c] / Math.max(40, p[i + c]) - .3) / .5)) * 255;
+  g.putImageData(d, 0, 0); return out;
+}
+const isFace = () => F.type !== 'sign';
+function formDraw() {
+  $('ftypes').innerHTML = Object.entries(TYPES).map(([id, t]) => `<button data-f="type" data-id="${id}" aria-pressed="${F.type === id}">${t.name}<small>${t.note}</small></button>`).join('');
+  $('fown').hidden = F.type !== 'own'; $('fempty').hidden = !!F.raw; $('fwork').hidden = !F.raw;
+  $('fhead').textContent = isFace() ? 'Choose your photo' : 'Choose a photo of your signature';
+  $('ftip').textContent = isFace() ? 'Best: face to the front, good light, plain wall behind.' : 'Best: sign with a dark pen on white paper, then take a photo from above.';
+  for (const [id, v] of [['fw', F.w || ''], ['fh', F.h || ''], ['fmin', F.min], ['fmax', F.max], ['fname', F.who], ['fdate', F.date]]) if ($(id).value !== String(v)) $(id).value = v;
+  $('fclean').checked = F.clean; $('fcleanCard').hidden = F.type !== 'sign';
+  $('fband1').checked = F.band; $('fnameCard').hidden = F.type === 'sign'; $('fnameP').hidden = !F.band;
+  $('fguide').textContent = !isFace() ? 'Drag and zoom until the signature fills the box.' : F.type === 'own' ? 'Drag and zoom until the photo sits well in the frame.' : 'Drag the photo so the face fills the oval. The oval is only a guide, it is not printed.';
+  formLight();
+}
+function formLight() {
+  $('franges').innerHTML = RANGES.map(([a, b]) => `<button data-f="range" data-a="${a}" data-b="${b}" aria-pressed="${F.min === a && F.max === b}">${a} to ${b} KB</button>`).join('');
+  $('fmake').textContent = !okSize() ? 'Type the width and height' : !kb(F.max) ? 'Type the largest file size' : kb(F.min) * 1024 >= kb(F.max) * 1000 ? 'From must be smaller than To' : isFace() ? 'Make form photo' : 'Make signature';
+  $('fmake').disabled = !okSize() || !kb(F.max) || kb(F.min) * 1024 >= kb(F.max) * 1000;
+  formStage();
+}
+const banded = () => F.band && isFace();
+const bandLines = () => [F.who.trim(), F.date.trim()].filter(Boolean);
+function formStage() {
+  if (!F.src || !okSize()) return;
+  const W = $('fstage').clientWidth - 32, k = Math.min(W / F.w, 300 / F.h), bw = F.w * k, bh = F.h * k, box = $('fbox');
+  box.style.width = bw + 'px'; box.style.height = bh + 'px';
+  if (box.firstChild !== F.src) {
+    box.textContent = ''; box.append(F.src);
+    box.insertAdjacentHTML('beforeend', '<svg aria-hidden="true"><ellipse cx="50%" cy="46%" rx="29%" ry="34%" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 6"/><ellipse cx="50%" cy="46%" rx="29%" ry="34%" fill="none" stroke="#2F5BEA" stroke-width="1.5" stroke-dasharray="8 6"/></svg><div id="fband"></div>');
+  }
+  const s = Math.max(bw / F.src.width, bh / F.src.height) * F.z, w = F.src.width * s, h = F.src.height * s;
+  F.cx = Math.min(1 - bw / w / 2, Math.max(bw / w / 2, F.cx)); F.cy = Math.min(1 - bh / h / 2, Math.max(bh / h / 2, F.cy));
+  F.vw = w; F.vh = h;
+  Object.assign(F.src.style, { width: w + 'px', height: h + 'px', left: bw / 2 - F.cx * w + 'px', top: bh / 2 - F.cy * h + 'px' });
+  const L = banded() ? bandLines() : [], band = $('fband'); oval = box.querySelector('svg'); band.style.display = L.length ? '' : 'none';
+  oval.style.display = isFace() && F.h >= F.w * .9 ? '' : 'none'; oval.style.height = L.length ? bh - bandType(L, bw, bh).high + 'px' : '100%';
+  band.textContent = '';
+  if (L.length) { const t = bandType(L, bw, bh); band.style.height = t.high + 'px'; band.style.fontSize = t.font + 'px'; band.style.paddingTop = t.pad + 'px'; L.forEach((x) => { const e = document.createElement('div'); e.textContent = x; e.style.lineHeight = t.line + 'px'; band.append(e); }); }
+  $('fzoom').value = F.z * 100;
+}
+// Text size for the name strip, worked out the same way for the screen and the file
+const ruler = sheet(1, 1).getContext('2d');
+function bandType(L, w, h) {
+  ruler.font = '700 100px Arial, sans-serif';
+  const font = Math.min(h * .075, (w * .94) / (Math.max(...L.map((t) => ruler.measureText(t).width)) / 100)), line = font * 1.15, pad = font * .25;
+  return { font, line, pad, high: line * L.length + pad * 2 };
+}
+function moveBy(dx, dy) { F.cx -= dx / F.vw; F.cy -= dy / F.vh; formStage(); }
+function zoomTo(z) { F.z = Math.min(5, Math.max(1, z)); formStage(); }
+const fingers = new Map(); let gap = 0;
+$('fbox').addEventListener('pointerdown', (e) => { e.preventDefault(); $('fbox').focus({ preventScroll: true }); try { $('fbox').setPointerCapture(e.pointerId); } catch (x) {} fingers.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; });
+$('fbox').addEventListener('pointermove', (e) => {
+  const was = fingers.get(e.pointerId); if (!was) return;
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  moveBy((e.clientX - was[0]) / fingers.size, (e.clientY - was[1]) / fingers.size);
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoomTo(F.z * g / gap); gap = g; }
+});
+for (const t of ['pointerup', 'pointercancel']) $('fbox').addEventListener(t, (e) => { fingers.delete(e.pointerId); gap = 0; });
+$('fbox').addEventListener('keydown', (e) => { const m = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key]; if (m) { e.preventDefault(); moveBy(...m); } });
+$('fzoom').addEventListener('input', (e) => zoomTo(e.target.value / 100));
+
+function compose() {
+  const c = F.src, s = Math.max(F.w / c.width, F.h / c.height) * F.z, sw = F.w / s, sh = F.h / s;
+  const cv = paint(c, F.cx * c.width - sw / 2, F.cy * c.height - sh / 2, sw, sh, F.w, F.h), L = banded() ? bandLines() : [];
+  if (L.length) {
+    const g = cv.getContext('2d'), t = bandType(L, F.w, F.h);
+    g.fillStyle = '#fff'; g.fillRect(0, F.h - t.high, F.w, t.high); g.fillStyle = '#000'; g.font = '700 ' + t.font + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    L.forEach((x, i) => g.fillText(x, F.w / 2, F.h - t.high + t.pad + t.line * (i + .5)));
+  }
+  return cv;
+}
+// Writes 300 dots per inch into the JPG, and fills it up to the smallest allowed size without touching the picture
+async function finish(blob, least) {
+  let b = new Uint8Array(await blob.arrayBuffer());
+  if (b[2] === 0xFF && b[3] === 0xE0 && b[6] === 0x4A) { b[13] = 1; b[14] = b[16] = 1; b[15] = b[17] = 44; }
+  let need = least - b.length; const parts = [b.slice(0, 2 + 2 + b[4] * 256 + b[5])], rest = b.slice(parts[0].length), filled = need > 0;
+  while (need > 0) { const n = Math.min(65000, Math.max(4, need)), c = new Uint8Array(n).fill(32); c[0] = 0xFF; c[1] = 0xFE; c[2] = (n - 2) >> 8; c[3] = (n - 2) & 255; parts.push(c); need -= n; }
+  return { blob: new Blob([...parts, rest], { type: 'image/jpeg' }), filled };
+}
+async function make() {
+  say(''); const my = ++job, most = kb(F.max) * 1000, least = kb(F.min) * 1024;
+  $('form').hidden = true; $('busy').hidden = false; $('busyText').textContent = isFace() ? 'Making your form photo' : 'Making your signature'; startPct(); scrollTo(0, 0);
+  const step = async (x) => { if (my !== job) throw new Error('stopped'); goal = Math.max(goal, x); await new Promise((r) => setTimeout(r, 25)); };
+  try {
+    await step(20); const cv = compose(); await step(50);
+    let best = await encode(cv, .95), over = false;
+    if (best.size > most) {
+      let a = .05, b = .95; best = await encode(cv, a); over = best.size > most;
+      for (let i = 0; i < 7 && !over; i++) { const m = (a + b) / 2, t = await encode(cv, m); if (t.size <= most) { best = t; a = m; } else b = m; await step(55 + i * 5); }
+    }
+    const o = await finish(best, least); if (my !== job) return;
+    if (F.out) URL.revokeObjectURL(F.out); F.blob = o.blob; F.out = URL.createObjectURL(o.blob);
+    await endPct(); if (my !== job) return; $('busy').hidden = true; $('formDone').hidden = false; step3(2);
+    $('fimg').src = F.out; $('fsaveNote').textContent = '';
+    $('fdoneHead').textContent = over ? 'One thing needs a change' : 'Ready for your form';
+    $('fchecks').innerHTML = [
+      [1, F.w + ' × ' + F.h + ' px', F.type === 'passport' ? 'Prints at 35 × 45 mm' : F.type === 'square' ? 'Prints at 2 × 2 inch' : 'Width × height'],
+      [!over, fmt(o.blob.size), over ? 'Bigger than ' + esc(F.max) + ' KB. Raise the limit or lower the width and height.' : (least ? 'Between ' + esc(F.min) + ' and ' : 'Under ') + esc(F.max) + ' KB' + (o.filled ? '. Blank data was added to reach the smallest size, the picture is the same.' : '')],
+      [1, 'JPG file', 'The type most forms accept'],
+    ].map(([ok, t, n]) => `<li class="${ok ? '' : 'no'}"><span aria-hidden="true">${ok ? '✓' : '!'}</span><div>${t}<small>${n}</small></div></li>`).join('');
+  } catch (e) { if (my !== job) return; clearInterval(glide); $('busy').hidden = true; $('form').hidden = false; say(e.message || 'This photo could not be made.'); }
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-f]'); if (!b) return; const d = b.dataset;
+  if (d.f === 'type') { if (d.id !== F.type) { const t = TYPES[d.id]; Object.assign(F, { type: d.id, w: t.w, h: t.h, min: t.min, max: t.max, z: 1, clean: d.id === 'sign' }); source(); formDraw(); } }
+  else if (d.f === 'range') { F.min = $('fmin').value = d.a; F.max = $('fmax').value = d.b; formLight(); }
+  else if (d.f === 'pick') $('ffile').click();
+  else if (d.f === 'in') zoomTo(F.z * 1.15);
+  else if (d.f === 'out') zoomTo(F.z / 1.15);
+  else if (d.f === 'turn') { const r = F.raw, cv = sheet(r.height, r.width), g = cv.getContext('2d', { willReadFrequently: true }); g.translate(r.height, 0); g.rotate(Math.PI / 2); g.drawImage(r, 0, 0); F.raw = cv; F.cx = F.cy = .5; source(); formStage(); }
+  else if (d.f === 'make') make();
+  else if (d.f === 'back' || d.f === 'new') { if (d.f === 'new') F.raw = F.src = null; $('formDone').hidden = true; showForm(); }
+  else if (d.f === 'save' || d.f === 'share') {
+    const one = { filename: (isFace() ? 'form_photo_' : 'signature_') + F.w + 'x' + F.h + '.jpg', data: F.blob };
+    if (d.f === 'share') return saver.share([one]);
+    try { await saver.save(one); if (!F.counted) { F.counted = true; count(F.size - F.blob.size); } $('fsaveNote').textContent = 'Saved in your Gallery, in the PicTrim folder.'; } catch (x) { $('fsaveNote').textContent = why(x); }
+  }
+});
+$('ffile').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) formAdd(f); e.target.value = ''; });
+for (const [id, key] of [['fw', 'w'], ['fh', 'h']]) $(id).addEventListener('input', (e) => { e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 4); F[key] = +e.target.value; formLight(); });
+for (const [id, key] of [['fmin', 'min'], ['fmax', 'max']]) $(id).addEventListener('input', (e) => { F[key] = e.target.value = e.target.value.replace(/[^0-9.,]/g, '').slice(0, 6); formLight(); });
+for (const [id, key] of [['fname', 'who'], ['fdate', 'date']]) $(id).addEventListener('input', (e) => { F[key] = e.target.value; formStage(); });
+$('fclean').addEventListener('change', (e) => { F.clean = e.target.checked; source(); formStage(); });
+$('fband1').addEventListener('change', (e) => { F.band = e.target.checked; formDraw(); });
+const formSizer = new ResizeObserver(() => { if (!$('form').hidden) formStage(); });
+formSizer.observe($('fstage'));
+// ---- convert ----
+// In the order people use them most
+const KINDS = {
+  jpg: { name: 'JPG', note: 'Opens everywhere, best for forms', mime: 'image/jpeg', q: .92, tip: 'The photos keep their full width and height.' },
+  png: { name: 'PNG', note: 'Sharpest, bigger file', mime: 'image/png', tip: 'PNG files from a camera photo can be several times bigger than the JPG.' },
+  pdf: { name: 'PDF', note: 'All photos in one file, for documents' },
+  webp: { name: 'WebP', note: 'Small file for websites', mime: 'image/webp', q: .85, tip: 'Some forms do not accept WebP.' },
+  gif: { name: 'GIF', note: 'Old and simple, only 256 colours', make: gifFile, edge: 1200, tip: 'GIF suits drawings and logos. Photos lose some colour and are kept up to 1200 px wide.' },
+  tif: { name: 'TIFF', note: 'For printing shops, very big file', make: tiffFile, tip: 'TIFF files are very big. Use them only if a printing shop asks.' },
+};
+const C = { kind: 'jpg', picked: false, list: [], sel: 0, page: 'a4', max: '', name: 'documents', out: null, shot: null };
+const convMany = (n) => n === 1 ? '1 photo' : n + ' photos';
+function showConv() { $('conv').hidden = false; convDraw(); }
+const kindOf = (p) => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/tiff': 'tif' })[p.type] || p.type;
+async function convAdd(files) {
+  say(''); let list = [...files]; const notes = [], room = 15 - C.list.length;
+  if (list.length > room) { notes.push('Only 15 photos fit. The rest were left out.'); list = list.slice(0, room); }
+  const first = C.list.length, mine = tool;
+  for (const f of list) {
+    try { const { url, img, heic } = await openImage(f); if (mine !== tool) { URL.revokeObjectURL(url); return; } C.list.push({ name: f.name, type: heic ? 'heic' : f.type, size: f.size, url, img, w: img.naturalWidth, h: img.naturalHeight, rot: 0, clean: false }); }
+    catch (e) { notes.push(e.message); }
+  }
+  if (C.list.length > first) C.sel = first;
+  // Start on the most used format that the photo is not already in
+  if (!C.picked && C.list.length) { const from = new Set(C.list.map(kindOf)); C.kind = from.size === 1 ? Object.keys(KINDS).find((k) => !from.has(k)) : 'jpg'; }
+  say(notes.join(' ')); convDraw();
+}
+// One photo at the right way up, no longer than edge pixels on its long side
+function upright(p, edge, keepClear) {
+  const k = Math.min(1, edge / Math.max(p.w, p.h)), w = Math.max(1, Math.round(p.w * k)), h = Math.max(1, Math.round(p.h * k));
+  let cv;
+  if (keepClear) { cv = sheet(w, h); const g = cv.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(p.img, 0, 0, w, h); } else cv = paint(p.img, 0, 0, p.w, p.h, w, h);
+  if (!p.rot) return cv;
+  const side = p.rot % 2, t = sheet(side ? h : w, side ? w : h), g = t.getContext('2d', { willReadFrequently: true });
+  g.translate(t.width / 2, t.height / 2); g.rotate(p.rot * Math.PI / 2); g.drawImage(cv, -w / 2, -h / 2); cv.width = 0; return t;
+}
+// Page and picture position in points, 72 to an inch
+function layout(w, h) {
+  if (C.page === 'photo') { const k = 842 / Math.max(w, h); return { W: w * k, H: h * k, x: 0, y: 0, w: w * k, h: h * k }; }
+  const [W, H] = w > h ? [841.89, 595.28] : [595.28, 841.89], k = Math.min((W - 40) / w, (H - 40) / h);
+  return { W, H, x: (W - w * k) / 2, y: (H - h * k) / 2, w: w * k, h: h * k };
+}
+function sheetOf(cv, long) {
+  const L = layout(cv.width, cv.height), k = long / Math.max(L.W, L.H), t = sheet(Math.round(L.W * k), Math.round(L.H * k)), g = t.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, t.width, t.height); g.imageSmoothingQuality = 'high'; g.drawImage(cv, L.x * k, L.y * k, L.w * k, L.h * k); return t;
+}
+function convDraw() {
+  const n = C.list.length, pdf = C.kind === 'pdf', p = C.list[C.sel], K = KINDS[C.kind];
+  $('cempty').hidden = n > 0; $('cwork').hidden = !n; step3(n ? 1 : 0);
+  if (!n) return;
+  const from = [...new Set(C.list.map(kindOf))];
+  $('cask').textContent = n === 1 ? 'Change your photo to' : 'Change your photos to';
+  $('ctypes').innerHTML = Object.entries(KINDS).map(([id, k], i) => `<button data-c="kind" data-v="${id}" aria-pressed="${id === C.kind}"><i>${i + 1}</i><span class="grow">${k.name}<small>${k.note}</small></span>${from.length === 1 && from[0] === id ? '<em>Same as now</em>' : ''}</button>`).join('');
+  $('ccount').textContent = n + ' of 15 photos.' + (pdf && n > 1 ? ' Page 1 comes first in the PDF.' : '');
+  const at = $('cstrip').scrollLeft;
+  $('cstrip').innerHTML = (n < 15 ? '<div><button class="add" data-c="pick">+ Add</button></div>' : '') + C.list.map((x, i) => `<div><button data-c="sel" data-i="${i}" aria-pressed="${i === C.sel}" aria-label="${esc(x.name)}"><img src="${x.url}" alt="" style="transform:rotate(${x.rot * 90}deg)"></button>${pdf ? 'Page ' + (i + 1) : 'Photo ' + (i + 1)}</div>`).join('');
+  $('cstrip').scrollLeft = at;
+  const on = $('cstrip').querySelector('[aria-pressed=true]').getBoundingClientRect(), v = $('cstrip').getBoundingClientRect();
+  if (on.right > v.right) $('cstrip').scrollLeft += on.right - v.right + 40; else if (on.left < v.left) $('cstrip').scrollLeft -= v.left - on.left + 40;
+  $('cleft').hidden = $('cright').hidden = !pdf || n < 2; $('cleft').disabled = C.sel === 0; $('cright').disabled = C.sel === n - 1;
+  $('cshade').hidden = $('cpaper').hidden = $('climit').hidden = $('cnameL').hidden = !pdf;
+  document.querySelectorAll('[data-c=page]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === C.page));
+  $('cclean').checked = p.clean; $('cwhite').textContent = n > 1 ? 'Make the paper white on page ' + (C.sel + 1) : 'Make the paper white'; if ($('cname').value !== C.name) $('cname').value = C.name;
+  $('cnote').hidden = pdf; $('cnote').textContent = K.tip || '';
+  $('cmake').textContent = pdf ? 'Make PDF with ' + (n === 1 ? '1 page' : n + ' pages') : 'Convert ' + convMany(n) + ' to ' + K.name;
+  // The preview is drawn again only when something in it changed
+  const key = [p.url, p.rot, pdf, C.page, pdf && p.clean].join();
+  if (C.shot !== key) { C.shot = key; let cv = upright(p, 900, C.kind === 'png' || C.kind === 'webp'); if (pdf) { if (p.clean) cv = whiten(cv); cv = sheetOf(cv, 900); } $('cpage').textContent = ''; $('cpage').append(cv); }
+  convChips();
+}
+function convChips() {
+  $('cchips').innerHTML = [['', 'No limit'], ['100', '100 KB'], ['200', '200 KB'], ['300', '300 KB']].map(([v, t]) => `<button data-c="max" data-v="${v}" aria-pressed="${C.max === v}">${t}</button>`).join('');
+  if ($('cmax').value !== C.max) $('cmax').value = C.max;
+}
+// GIF: the 256 colours that suit the photo best, with the difference spread to the next dots
+function gifFile(cv) {
+  const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data, n = new Uint32Array(32768), key = (r, g, b) => (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
+  for (let i = 0; i < d.length; i += 4) n[key(d[i], d[i + 1], d[i + 2])]++;
+  const all = []; n.forEach((c, k) => { if (c) all.push([(k >> 10) * 8 + 4, (k >> 5 & 31) * 8 + 4, (k & 31) * 8 + 4, c]); });
+  const box = (l) => { let c = 0, best = 0; for (let a = 0; a < 3; a++) { let lo = 255, hi = 0; for (const x of l) { if (x[a] < lo) lo = x[a]; if (x[a] > hi) hi = x[a]; } if (hi - lo > best) { best = hi - lo; c = a; } } return { l, c, score: l.length < 2 ? 0 : best * Math.sqrt(l.reduce((s, x) => s + x[3], 0)) }; };
+  const boxes = [box(all)];
+  while (boxes.length < 256) {
+    let at = 0; boxes.forEach((b, i) => { if (b.score > boxes[at].score) at = i; });
+    const b = boxes[at]; if (!b.score) break;
+    b.l.sort((x, y) => x[b.c] - y[b.c]); const half = b.l.reduce((s, x) => s + x[3], 0) / 2; let sum = 0, cut = 0;
+    while (cut < b.l.length - 1 && sum < half) sum += b.l[cut++][3];
+    boxes.splice(at, 1, box(b.l.slice(0, cut)), box(b.l.slice(cut)));
+  }
+  const pal = boxes.map((b) => { const t = b.l.reduce((s, x) => s + x[3], 0); return [0, 1, 2].map((a) => Math.round(b.l.reduce((s, x) => s + x[a] * x[3], 0) / t)); });
+  const near = new Int16Array(32768).fill(-1), find = (r, g, b) => {
+    const k = key(r, g, b); if (near[k] >= 0) return near[k];
+    let best = 0, far = Infinity; for (let i = 0; i < pal.length; i++) { const p = pal[i], e = (p[0] - r) ** 2 * 3 + (p[1] - g) ** 2 * 6 + (p[2] - b) ** 2; if (e < far) { far = e; best = i; } } return near[k] = best;
+  };
+  const dots = new Uint8Array(w * h); let now = new Float32Array(w * 3 + 6), next = new Float32Array(w * 3 + 6);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, e = x * 3 + 3, v = [0, 1, 2].map((a) => Math.max(0, Math.min(255, d[i + a] + now[e + a]))), c = find(v[0] | 0, v[1] | 0, v[2] | 0); dots[y * w + x] = c;
+      for (let a = 0; a < 3; a++) { const m = (v[a] - pal[c][a]) / 16; now[e + 3 + a] += m * 7; next[e - 3 + a] += m * 3; next[e + a] += m * 5; next[e + 3 + a] += m; }
+    }
+    [now, next] = [next, now.fill(0)];
+  }
+  const out = [], word = (v) => out.push(v & 255, v >> 8);
+  out.push(71, 73, 70, 56, 57, 97); word(w); word(h); out.push(0xF7, 0, 0);
+  for (let i = 0; i < 256; i++) out.push(...(pal[i] || [0, 0, 0]));
+  out.push(0x2C, 0, 0, 0, 0); word(w); word(h); out.push(0, 8);
+  let block = [], bits = 0, held = 0, size = 9, free = 258, seenAt = new Map();
+  const byte = (v) => { block.push(v); if (block.length === 255) { out.push(255); for (const x of block) out.push(x); block = []; } };
+  const code = (v) => { bits |= v << held; held += size; while (held >= 8) { byte(bits & 255); bits >>>= 8; held -= 8; } };
+  code(256); let cur = dots[0];
+  for (let i = 1; i < dots.length; i++) {
+    const k = cur << 8 | dots[i], hit = seenAt.get(k); if (hit !== undefined) { cur = hit; continue; }
+    code(cur); if (free < 4096) { seenAt.set(k, free++); if (free - 1 === 1 << size && size < 12) size++; } else { code(256); seenAt = new Map(); free = 258; size = 9; }
+    cur = dots[i];
+  }
+  code(cur); code(257); if (held) byte(bits & 255); if (block.length) out.push(block.length, ...block);
+  out.push(0, 0x3B); return new Blob([new Uint8Array(out)], { type: 'image/gif' });
+}
+// TIFF: every dot as it is, at 300 dots per inch
+function tiffFile(cv) {
+  const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data, tags = [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, 158], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, 172], [277, 3, 1, 3], [278, 4, 1, h], [279, 4, 1, w * h * 3], [282, 5, 1, 164], [283, 5, 1, 164], [296, 3, 1, 2]];
+  const b = new Uint8Array(172 + w * h * 3), v = new DataView(b.buffer); v.setUint16(0, 0x4949, true); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, tags.length, true);
+  tags.forEach(([t, k, c, x], i) => { const o = 10 + i * 12; v.setUint16(o, t, true); v.setUint16(o + 2, k, true); v.setUint32(o + 4, c, true); if (k === 3 && c === 1) v.setUint16(o + 8, x, true); else v.setUint32(o + 8, x, true); });
+  for (let i = 0; i < 3; i++) v.setUint16(158 + i * 2, 8, true); v.setUint32(164, 300, true); v.setUint32(168, 1, true);
+  for (let i = 0, o = 172; i < d.length; i += 4) { b[o++] = d[i]; b[o++] = d[i + 1]; b[o++] = d[i + 2]; }
+  return new Blob([b], { type: 'image/tiff' });
+}
+// Finds the clearest JPG of a page that fits its share of the limit
+async function fitUnder(base, most) {
+  let cv = base, w = base.width, h = base.height;
+  for (let round = 0; ; round++) {
+    const floor = await encode(cv, .5);
+    if (floor.size > most && round < 12 && Math.min(w, h) > 60) {
+      const k = Math.max(.15, Math.min(.95, Math.sqrt(most / floor.size) * .985)); w = Math.round(w * k); h = Math.round(h * k); cv = paint(base, 0, 0, base.width, base.height, w, h); continue;
+    }
+    let best = floor, a = .5, b = .85;
+    for (let i = 0; i < 5 && floor.size <= most && best.size < most * .95; i++) { const m = i ? (a + b) / 2 : b, t = await encode(cv, m); if (t.size <= most) { best = t; a = m; if (!i) break; } else b = m; }
+    return { blob: best, w, h };
+  }
+}
+async function pdfFile(pages) {
+  const parts = [], at = [], enc = new TextEncoder(); let size = 0;
+  const put = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); size += b.length; };
+  const obj = (n, body, data) => { at[n] = size; put(n + ' 0 obj\n' + body + '\n'); if (data) { put('stream\n'); put(data); put('\nendstream\n'); } put('endobj\n'); };
+  put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Count ' + pages.length + ' /Kids [' + pages.map((p, i) => (3 + i * 3) + ' 0 R').join(' ') + '] >>');
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[i], L = layout(p.w, p.h), n = 3 + i * 3, f = (v) => v.toFixed(2), draw = enc.encode(`q ${f(L.w)} 0 0 ${f(L.h)} ${f(L.x)} ${f(L.y)} cm /P Do Q`), jpg = new Uint8Array(await p.blob.arrayBuffer());
+    obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(L.W)} ${f(L.H)}] /Resources << /XObject << /P ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
+    obj(n + 1, `<< /Length ${draw.length} >>`, draw);
+    obj(n + 2, `<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
+  }
+  const start = size, count = 3 + pages.length * 3;
+  put(`xref\n0 ${count}\n0000000000 65535 f \n` + at.slice(1).map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+function convFree() { if (C.out) C.out.forEach((o) => URL.revokeObjectURL(o.url)); C.out = null; }
+async function convMake() {
+  say(''); const pdf = C.kind === 'pdf', n = C.list.length, limit = kb(C.max) * 1000, K = KINDS[C.kind], my = ++job;
+  $('conv').hidden = true; $('busy').hidden = false; startPct(); scrollTo(0, 0);
+  const step = async (i, x, of) => { if (my !== job) throw new Error('stopped'); goal = Math.max(goal, Math.min(98, (i + x) / of * 100)); await new Promise((r) => setTimeout(r, 20)); };
+  try {
+    convFree(); const out = [];
+    if (pdf) {
+      const each = [], tight = limit > 0;
+      for (let i = 0; i < n; i++) {
+        $('busyText').textContent = 'Preparing page ' + (i + 1) + ' of ' + n; await step(i, .2, n * 2);
+        let cv = upright(C.list[i], tight ? 1700 : 2200); if (C.list[i].clean) { const t = whiten(cv, 2200); cv.width = 0; cv = t; }
+        each.push({ cv, blob: await encode(cv, .85), w: cv.width, h: cv.height }); if (!tight) cv.width = 0;
+      }
+      // Pages with more detail get a bigger share of the limit
+      const total = each.reduce((a, e) => a + e.blob.size, 0), room = limit - 500 - n * 420;
+      for (let i = 0; i < n; i++) {
+        $('busyText').textContent = 'Fitting page ' + (i + 1) + ' of ' + n; await step(n + i, .2, n * 2);
+        if (tight && total > room) { const o = await fitUnder(each[i].cv, Math.max(600, room * each[i].blob.size / total)); Object.assign(each[i], o); }
+        out.push({ blob: each[i].blob, w: each[i].w, h: each[i].h, url: '' });
+      }
+      const pages = [];
+      for (const o of out) { const bmp = new Image(), u = URL.createObjectURL(o.blob); bmp.src = u; await bmp.decode(); const cv = paint(bmp, 0, 0, o.w, o.h, o.w, o.h), pic = sheetOf(cv, 1100), b = await encode(pic, .85); URL.revokeObjectURL(u); pages.push(URL.createObjectURL(b)); }
+      C.file = await pdfFile(out); C.out = pages.map((url) => ({ url }));
+      const tiny = out.some((o) => Math.max(o.w, o.h) < 800), over = tight && C.file.size > limit;
+      $('cgood').hidden = over; $('cgood').textContent = 'PDF ready: ' + (n === 1 ? '1 page' : n + ' pages') + ', ' + fmt(C.file.size) + (tight ? '. Under ' + C.max + ' KB.' : '.');
+      $('cwarn').hidden = !over && !tiny;
+      $('cwarn').textContent = over ? 'The PDF is ' + fmt(C.file.size) + ', bigger than ' + C.max + ' KB. Use fewer photos or a bigger limit.' : 'The limit is small for this many pages. Check below that the text is clear. If not, use fewer photos or a bigger limit.';
+      $('cpages').innerHTML = C.out.map((o, i) => `<figure><img src="${o.url}" alt="Page ${i + 1}">${i + 1}</figure>`).join('');
+      $('csaveBtn').textContent = 'Save PDF';
+    } else {
+      for (let i = 0; i < n; i++) {
+        const p = C.list[i]; $('busyText').textContent = 'Converting photo ' + (i + 1) + ' of ' + n; await step(i, .3, n);
+        const cv = upright(p, K.edge || 4096, C.kind === 'png' || C.kind === 'webp'), w = cv.width, h = cv.height;
+        const blob = K.make ? K.make(cv) : await new Promise((r) => cv.toBlob(r, K.mime, K.q)), q = Math.min(1, 160 / Math.max(w, h));
+        const small = K.make ? await encode(paint(cv, 0, 0, w, h, Math.max(1, Math.round(w * q)), Math.max(1, Math.round(h * q))), .8) : blob; cv.width = 0;
+        if (!blob || (K.mime && blob.type !== K.mime)) throw new Error('This phone cannot make ' + K.name + ' files. Choose JPG or PNG.');
+        out.push({ blob, w, h, url: URL.createObjectURL(small), name: p.name, was: p.size, saved: false });
+      }
+      C.out = out; C.at = 0; $('cwarn').hidden = true; $('cgood').hidden = false; $('cgood').textContent = convMany(n) + ' changed to ' + K.name + '.'; convList();
+    }
+    $('cpages').hidden = !pdf; $('clist').hidden = pdf; $('csaveNote').textContent = '';
+    await endPct(); if (my !== job) return; $('busy').hidden = true; $('convDone').hidden = false; step3(2); scrollTo(0, 0);
+  } catch (e) { if (my !== job) return; clearInterval(glide); $('busy').hidden = true; $('conv').hidden = false; say(e.message || 'These photos could not be converted.'); }
+}
+function convList() {
+  $('clist').innerHTML = C.out.map((o, i) => `<button data-c="row" data-i="${i}" aria-pressed="${i === C.at}"><img src="${o.url}" alt=""><span class="grow"><b>${esc(o.name.replace(/\.[^.]*$/, ''))}.${C.kind}</b>${o.w} × ${o.h} px, ${fmt(o.was)} before${o.saved ? ', saved' : ''}</span><strong>${fmt(o.blob.size)}</strong></button>`).join('');
+  $('csaveBtn').textContent = C.out.length > 1 ? 'Save all ' + C.out.length + ' photos' : 'Save ' + KINDS[C.kind].name;
+}
+const safe = (t) => t.replace(/[^\p{L}\p{N} ._-]/gu, '_').trim() || 'documents';
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-c]'); if (!b) return; const d = b.dataset, L = C.list;
+  if (d.c === 'kind') { C.kind = d.v; C.picked = true; convDraw(); }
+  else if (d.c === 'pick') $('cfile').click();
+  else if (d.c === 'sel') { C.sel = +d.i; convDraw(); }
+  else if (d.c === 'left' || d.c === 'right') { const to = C.sel + (d.c === 'left' ? -1 : 1); if (L[to]) { [L[C.sel], L[to]] = [L[to], L[C.sel]]; C.sel = to; convDraw(); } }
+  else if (d.c === 'turn') { L[C.sel].rot = (L[C.sel].rot + 1) % 4; convDraw(); }
+  else if (d.c === 'del') { URL.revokeObjectURL(L[C.sel].url); L.splice(C.sel, 1); C.sel = Math.max(0, Math.min(C.sel, L.length - 1)); if (!L.length) C.picked = false; convDraw(); }
+  else if (d.c === 'page') { C.page = d.v; convDraw(); }
+  else if (d.c === 'max') { C.max = d.v; convChips(); }
+  else if (d.c === 'make') convMake();
+  else if (d.c === 'row') { C.at = +d.i; convList(); }
+  else if (d.c === 'back' || d.c === 'new') { convFree(); if (d.c === 'new') { L.forEach((p) => URL.revokeObjectURL(p.url)); C.list = []; C.sel = 0; C.shot = null; C.picked = false; } $('convDone').hidden = true; showConv(); }
+  else if (d.c === 'save' || d.c === 'share') {
+    const pdf = C.kind === 'pdf', all = pdf ? [{ filename: safe(C.name).replace(/\.pdf$/i, '') + '.pdf', data: C.file }] : C.out.map((o) => ({ filename: safe(o.name.replace(/\.[^.]*$/, '')) + '.' + C.kind, data: o.blob }));
+    if (d.c === 'share') return saver.share(all);
+    b.disabled = true;
+    try {
+      for (let i = 0; i < all.length; i++) { if (all.length > 1) $('csaveNote').textContent = 'Saving ' + (i + 1) + ' of ' + all.length; await saver.save(all[i]); if (!pdf) C.out[i].saved = true; }
+      if (!pdf) convList(); $('csaveNote').textContent = pdf ? 'Saved in Downloads, in the PicTrim folder.' : 'Saved in your Gallery, in the PicTrim folder.';
+    } catch (x) { $('csaveNote').textContent = why(x); }
+    b.disabled = false;
+  }
+});
+$('cfile').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) convAdd(f); });
+$('cmax').addEventListener('input', (e) => { C.max = e.target.value = e.target.value.replace(/[^0-9.]/g, '').slice(0, 6); convChips(); });
+$('cname').addEventListener('input', (e) => { C.name = e.target.value; });
+$('cclean').addEventListener('change', (e) => { C.list[C.sel].clean = e.target.checked; convDraw(); });
+
+// ---- home, presets, settings ----
+const PANES = ['home', 'edit', 'form', 'presets', 'settings', 'busy', 'done', 'formDone', 'conv', 'convDone'];
+const count = (b) => { if (b > 0) { prefs.saved += b; keep(); } };
+const READY = [
+  { name: 'Passport photo, 20 to 50 KB', tool: 'form', set: { type: 'passport', min: '20', max: '50' } },
+  { name: 'Signature, 10 to 20 KB', tool: 'form', set: { type: 'sign', min: '10', max: '20' } },
+  { name: 'Marksheet under 200 KB', tool: 'single', set: { method: 'original', mode: 'exact', target: '200', unit: 'KB' } },
+  { name: 'All documents under 100 KB', tool: 'batch', set: { method: 'original', mode: 'exact', target: '100', unit: 'KB' } },
+];
+function open(id, preset) {
+  if (!TOOLS[id]) id = '';
+  job++; clearInterval(glide); forget(); say(''); tool = id;
+  PANES.forEach((x) => { $(x).hidden = true; });
+  const t = TOOLS[id], work = !!t && (id === 'form' || id === 'convert' || !!t.max);
+  $('title').textContent = t ? t.name : 'PicTrim'; $('back').hidden = !t; $('logo').hidden = !!t; $('gear').hidden = !!t; $('steps').hidden = !work; $('steps').children[1].textContent = id === 'convert' ? '2. Choose format' : '2. Set size';
+  if (!t) { $('home').hidden = false; $('savedBytes').textContent = prefs.saved ? fmt(prefs.saved) : '0 KB'; }
+  else if (id === 'form') {
+    if (preset) { const b = TYPES[preset.type] || TYPES.passport; Object.assign(F, { type: 'passport', w: b.w, h: b.h, min: b.min, max: b.max, z: 1, clean: preset.type === 'sign' }, preset); source(); }
+    showForm();
+  } else if (id === 'convert') showConv();
+  else if (id === 'presets') { $('presets').hidden = false; listPresets(); }
+  else if (id === 'settings') { $('settings').hidden = false; listSettings(); }
+  else {
+    if (last !== id) { photos.forEach(drop); photos = []; sel = 0; start = null; ru = 'px'; }
+    max = t.max; last = id;
+    if (preset) { start = { ...preset }; photos.forEach((p) => { p.set = freshSet(); p.crop = cropBox(p, p.set.ratio); }); }
+    $('edit').hidden = false; draw();
+  }
+  if (location.hash.slice(1) !== id) location.hash = id;
+  scrollTo(0, 0);
+}
+function goBack() {
+  if (!$('busy').hidden) stopWork();
+  else if (!$('done').hidden) { $('done').hidden = true; $('edit').hidden = false; draw(); }
+  else if (!$('convDone').hidden) { convFree(); $('convDone').hidden = true; showConv(); }
+  else if (!$('formDone').hidden) { $('formDone').hidden = true; showForm(); }
+  else open('');
+}
+function stopWork() { job++; clearInterval(glide); $('busy').hidden = true; if (tool === 'form') showForm(); else if (tool === 'convert') showConv(); else { $('edit').hidden = false; draw(); } }
+$('back').addEventListener('click', goBack); $('stop').addEventListener('click', stopWork);
+$('tiles').innerHTML = Object.entries(TOOLS).filter(([id]) => id !== 'settings').map(([id, t]) => `<button class="tile" data-open="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><span>${t.name}</span><small>${t.note}</small></button>`).join('');
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) open(b.dataset.open); });
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id !== tool) open(id); });
+
+// Presets
+const about = (x) => {
+  const c = x.set, size = (c.mode === 'quality' ? { 0.9: 'Best', 0.75: 'Balanced', 0.5: 'Smallest' }[c.level] : 'under ' + c.target + ' ' + c.unit);
+  if (x.tool === 'form') { const t = TYPES[c.type] || TYPES.passport; return t.name + ', ' + (c.w || t.w) + ' × ' + (c.h || t.h) + ' px'; }
+  return TOOLS[x.tool].name + ', ' + { original: 'Original', crop: 'Crop ' + c.ratio, resize: c.rw + ' × ' + c.rh + ' px' }[c.method] + ', ' + size;
+};
+let lost = null;
+function listPresets() {
+  const row = (x, i, own) => `<div class="preset"><div><b>${esc(x.name)}</b><small>${esc(about(x))}</small></div><button data-use="${own ? 'm' : 'r'}${i}">Use</button>${own ? `<button data-gone="${i}" style="color:#9A3412" aria-label="Delete ${esc(x.name)}">Delete</button>` : ''}</div>`;
+  $('ready').innerHTML = READY.map((x, i) => row(x, i, false)).join('');
+  $('mine').innerHTML = (prefs.presets.map((x, i) => row(x, i, true)).join('') || '<p class="note" style="padding:14px">Nothing saved yet. Open a tool, choose a photo and tap Save these settings as a preset.</p>') + (lost ? `<div class="preset"><div>${esc(lost.x.name)}</div><button id="bring">Bring back</button></div>` : '');
+}
+function askPreset() { const c = tool === 'form' ? null : photos[sel].set; $('askName').value = c ? about({ tool, set: c }).split(', ').slice(1).join(', ') : about({ tool, set: F }); $('ask').returnValue = ''; $('ask').showModal(); $('askName').select(); }
+$('ask').addEventListener('close', () => {
+  if ($('ask').returnValue !== 'yes') return;
+  const set = tool === 'form' ? { type: F.type, w: F.w, h: F.h, min: F.min, max: F.max, clean: F.clean, band: F.band } : { ...photos[sel].set };
+  const item = { name: $('askName').value.trim() || TOOLS[tool].name, tool, set };
+  const at = prefs.presets.findIndex((x) => x.name === item.name && x.tool === tool); if (at >= 0) prefs.presets[at] = item; else prefs.presets.unshift(item);
+  keep(); $('toastText').textContent = 'Saved in My presets'; $('toast').querySelector('button').hidden = true; $('toast').hidden = false; clearTimeout(clock); clock = setTimeout(forget, 4000); scrollTo(0, 0);
+});
+$('askName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('ask').close('yes'); } });
+$('presets').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.use) { const x = (b.dataset.use[0] === 'm' ? prefs.presets : READY)[+b.dataset.use.slice(1)]; lost = null; open(x.tool, x.set); }
+  else if (b.dataset.gone) { const i = +b.dataset.gone; lost = { x: prefs.presets[i], i }; prefs.presets.splice(i, 1); keep(); listPresets(); }
+  else if (b.id === 'bring') { prefs.presets.splice(lost.i, 0, lost.x); lost = null; keep(); listPresets(); }
+});
+
+// Settings
+let sure = 0;
+function listSettings() {
+  document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === prefs.lang));
+  $('limits').innerHTML = ['17', '20', '50', '100', '200'].map((v) => `<button data-limit="${v}" aria-pressed="${prefs.limit === v}">${v} KB</button>`).join('');
+  sure = 0; $('wipe').textContent = 'Delete presets and settings';
+}
+$('settings').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.lang) { prefs.lang = b.dataset.lang; keep(); listSettings(); speak(); }
+  else if (b.dataset.limit) { prefs.limit = b.dataset.limit; keep(); listSettings(); }
+  else if (b.id === 'wipe') { if (!sure) { sure = 1; b.textContent = 'Tap again to delete everything'; } else { Object.assign(prefs, { saved: 0, presets: [], limit: '50' }); keep(); listSettings(); b.textContent = 'Deleted'; } }
+});
+
+// ---- Hindi ----
+const HI = {
+  'Settings': 'सेटिंग', 'Space you have saved': 'आपने इतनी जगह बचाई', 'Free, no ads': 'मुफ़्त, कोई विज्ञापन नहीं', 'Photos stay on your device': 'फ़ोटो आपके फ़ोन में ही रहती है',
+  'Single compress': 'एक फ़ोटो छोटी करें', 'One photo under your KB limit': 'एक फ़ोटो, आपकी KB सीमा में', 'Batch compress': 'कई फ़ोटो छोटी करें', 'Up to 15 photos, each with its own settings': '15 फ़ोटो तक, हर एक की अलग सेटिंग',
+  'Passport and form photo': 'पासपोर्ट और फ़ॉर्म फ़ोटो', 'Exact size, KB range and signature': 'सही साइज़, KB और हस्ताक्षर', 'Resize': 'साइज़ बदलें', 'Pixels, percent or print size': 'पिक्सेल, प्रतिशत या प्रिंट साइज़',
+  'Crop and rotate': 'काटें और घुमाएँ', 'Cut, turn, flip and straighten': 'काटें, घुमाएँ, पलटें, सीधा करें', 'My presets': 'मेरी सेटिंग', 'Your saved settings, one tap': 'सेव की हुई सेटिंग, एक टैप में',
+  '1. Choose photo': '1. फ़ोटो चुनें', '2. Set size': '2. साइज़ चुनें', '2. Choose format': '2. फ़ॉर्मेट चुनें', '3. Check and save': '3. देखें और सेव करें',
+  'Choose one photo': 'एक फ़ोटो चुनें', 'Choose up to 15 photos': '15 फ़ोटो तक चुनें', 'Choose from this device': 'अपने फ़ोन से चुनें', 'JPG, PNG or WebP': 'JPG, PNG या WebP', '+ Add': '+ जोड़ें', 'Remove': 'हटाएँ', 'Undo': 'वापस लाएँ',
+  'What do you want to do?': 'आप क्या करना चाहते हैं?', 'Original compress': 'पूरी फ़ोटो', 'Full photo, smaller file': 'फ़ोटो पूरी, फ़ाइल छोटी', 'Crop + compress': 'काटें + छोटा करें', 'Cut out one part': 'एक हिस्सा काटें', 'Resize + compress': 'साइज़ + छोटा करें', 'Set width and height': 'चौड़ाई और ऊँचाई चुनें',
+  'Original': 'पूरी', 'Crop': 'काटी हुई', 'No size': 'साइज़ नहीं', 'Free': 'अपना', 'Passport': 'पासपोर्ट', 'Square': 'चौकोर',
+  'Only the part inside the box is kept. Drag the box to move it, pull a corner to change it.': 'सिर्फ़ डिब्बे के अंदर का हिस्सा रहेगा। डिब्बे को खिसकाएँ, या कोना खींचकर बदलें।', 'Rotate left': 'बाएँ घुमाएँ', 'Rotate right': 'दाएँ घुमाएँ', 'Flip': 'पलटें', 'Straighten:': 'सीधा करें:',
+  'Pixels': 'पिक्सेल', 'Percent': 'प्रतिशत', 'Print size': 'प्रिंट साइज़', 'Or type a percent': 'या प्रतिशत लिखें', 'Width (cm)': 'चौड़ाई (cm)', 'Height (cm)': 'ऊँचाई (cm)', 'Dots per inch': 'DPI', 'Or type your own size': 'या अपना साइज़ लिखें', 'Width (px)': 'चौड़ाई (px)', 'Height (px)': 'ऊँचाई (px)', 'Keep shape': 'आकार वही',
+  'Half size': 'आधा साइज़', 'Passport photo': 'पासपोर्ट फ़ोटो', 'Square ID photo': 'चौकोर ID फ़ोटो', 'A4 document': 'A4 काग़ज़', 'Signature': 'हस्ताक्षर', 'Square photo': 'चौकोर फ़ोटो', 'My own size': 'मेरा अपना साइज़', 'Type what the form says': 'फ़ॉर्म में लिखा साइज़',
+  'Type a width and height from 1 to 6000.': 'चौड़ाई और ऊँचाई 1 से 6000 के बीच लिखें।',
+  'What is the KB limit on your form?': 'आपके फ़ॉर्म में KB की सीमा क्या है?', 'The photo is made smaller than this.': 'फ़ोटो इससे छोटी बनेगी।', 'Or type your own limit': 'या अपनी सीमा लिखें', 'No limit? Choose by quality': 'सीमा नहीं है? क्वालिटी से चुनें', 'How good should the photo look?': 'फ़ोटो कितनी साफ़ चाहिए?', 'Best': 'सबसे साफ़', 'Balanced': 'ठीक-ठाक', 'Smallest': 'सबसे छोटी', 'Set a KB limit instead': 'KB की सीमा चुनें',
+  'Save these settings as a preset': 'यह सेटिंग सेव करें', 'Save these settings': 'यह सेटिंग सेव करें', 'Name': 'नाम', 'Date': 'तारीख़', 'Save': 'सेव करें', 'Cancel': 'रद्द करें', 'Saved in My presets': '"मेरी सेटिंग" में सेव हो गया',
+  'Compress photo': 'फ़ोटो छोटी करें', 'Resize photo': 'साइज़ बदलें', 'Crop photo': 'फ़ोटो काटें', 'Compressing your photo': 'फ़ोटो छोटी हो रही है', 'Resizing your photo': 'साइज़ बदल रहा है', 'Cropping your photo': 'फ़ोटो कट रही है', 'Making your form photo': 'फ़ॉर्म फ़ोटो बन रही है', 'Making your signature': 'हस्ताक्षर बन रहा है',
+  'Before': 'पहले', 'After': 'बाद में', 'Zoom in': 'बड़ा देखें', 'Zoom out': 'छोटा देखें', 'Change settings': 'सेटिंग बदलें', 'Start with new photos': 'नई फ़ोटो लें', 'Start with a new photo': 'नई फ़ोटो लें', 'Save photo': 'फ़ोटो सेव करें', 'Save again': 'फिर से सेव करें', 'Saved.': 'सेव हो गया।', 'Not saved. Tap Save to try again.': 'सेव नहीं हुआ। फिर से सेव दबाएँ।', 'The photo could not be saved here.': 'यहाँ फ़ोटो सेव नहीं हो सकी।', 'Your photo is ready.': 'आपकी फ़ोटो तैयार है।',
+  'This limit is very small for this photo. Tap Zoom in and check that faces and text are clear.': 'यह सीमा इस फ़ोटो के लिए बहुत कम है। "बड़ा देखें" दबाकर देखें कि चेहरा और अक्षर साफ़ हैं।', 'Type a file size first.': 'पहले KB लिखें।', 'Type a width and height from 1 to 6000, and a file size.': 'चौड़ाई और ऊँचाई 1 से 6000 के बीच और KB लिखें।', 'Only 15 photos fit in one batch. The rest were left out.': 'एक बार में 15 फ़ोटो ही आती हैं। बाकी छोड़ दी गईं।',
+  'What does your form need?': 'आपके फ़ॉर्म में क्या चाहिए?', 'Choose your photo': 'अपनी फ़ोटो चुनें', 'Choose a photo of your signature': 'अपने हस्ताक्षर की फ़ोटो चुनें', 'Best: face to the front, good light, plain wall behind.': 'अच्छा रहेगा: चेहरा सामने, अच्छी रोशनी, पीछे सादी दीवार।', 'Best: sign with a dark pen on white paper, then take a photo from above.': 'अच्छा रहेगा: सफ़ेद काग़ज़ पर गहरे पेन से हस्ताक्षर, फ़ोटो ऊपर से लें।',
+  'Drag the photo so the face fills the oval. The oval is only a guide, it is not printed.': 'फ़ोटो खिसकाएँ ताकि चेहरा गोले में आए। गोला फ़ोटो पर नहीं छपता।', 'Drag and zoom until the signature fills the box.': 'खिसकाएँ और बड़ा करें जब तक हस्ताक्षर डिब्बे में न भर जाए।', 'Drag and zoom until the photo sits well in the frame.': 'खिसकाएँ और बड़ा करें जब तक फ़ोटो ठीक न बैठे।', 'Rotate': 'घुमाएँ', 'Change photo': 'फ़ोटो बदलें',
+  'Make the paper white': 'काग़ज़ सफ़ेद करें', 'Removes shadows, so only the signature is seen.': 'परछाईं हट जाती है, सिर्फ़ हस्ताक्षर दिखता है।', 'What file size does your form ask for?': 'फ़ॉर्म में कितने KB की फ़ोटो चाहिए?', 'From (KB)': 'कम से कम (KB)', 'To (KB)': 'ज़्यादा से ज़्यादा (KB)', 'Leave From empty if your form has no smallest size.': 'कम से कम की सीमा न हो तो उसे खाली छोड़ें।', 'Print name and date on the photo': 'फ़ोटो पर नाम और तारीख़ छापें', 'Only if your form asks for it.': 'सिर्फ़ तब, जब फ़ॉर्म में माँगा हो।',
+  'Make form photo': 'फ़ॉर्म फ़ोटो बनाएँ', 'Make signature': 'हस्ताक्षर बनाएँ', 'Type the width and height': 'चौड़ाई और ऊँचाई लिखें', 'Type the largest file size': 'ज़्यादा से ज़्यादा KB लिखें', 'From must be smaller than To': 'कम वाला KB छोटा होना चाहिए', 'Ready for your form': 'आपके फ़ॉर्म के लिए तैयार', 'One thing needs a change': 'एक चीज़ बदलनी होगी', 'Prints at 35 × 45 mm': 'प्रिंट 35 × 45 mm', 'Prints at 2 × 2 inch': 'प्रिंट 2 × 2 इंच', '2 × 2 inch': '2 × 2 इंच', 'Width × height': 'चौड़ाई × ऊँचाई', 'JPG file': 'JPG फ़ाइल', 'The type most forms accept': 'ज़्यादातर फ़ॉर्म यही लेते हैं',
+  'Ready to use': 'तैयार सेटिंग', 'Saved by you': 'आपकी सेव की हुई', 'Use': 'लगाएँ', 'Delete': 'हटाएँ', 'Bring back': 'वापस लाएँ', 'Nothing saved yet. Open a tool, choose a photo and tap Save these settings as a preset.': 'अभी कुछ सेव नहीं है। कोई टूल खोलें, फ़ोटो चुनें और "यह सेटिंग सेव करें" दबाएँ।',
+  'Passport photo, 20 to 50 KB': 'पासपोर्ट फ़ोटो, 20 से 50 KB', 'Signature, 10 to 20 KB': 'हस्ताक्षर, 10 से 20 KB', 'Marksheet under 200 KB': 'मार्कशीट, 200 KB से कम', 'All documents under 100 KB': 'सारे काग़ज़, 100 KB से कम',
+  'Photo converter': 'फ़ोटो कन्वर्टर', 'JPG, PNG, PDF and more': 'JPG, PNG, PDF और भी', 'Files you can choose': 'ये फ़ाइलें चुन सकते हैं', 'TIFF, RAW and PDF files do not open here.': 'TIFF, RAW और PDF फ़ाइल यहाँ नहीं खुलती।', 'Getting ready for HEIC photos. Only the first time takes longer.': 'HEIC फ़ोटो की तैयारी हो रही है। सिर्फ़ पहली बार ज़्यादा समय लगता है।', 'Opening HEIC photo': 'HEIC फ़ोटो खुल रही है', 'Could not get the HEIC reader. Check your internet and try again.': 'HEIC खोलने वाला हिस्सा नहीं मिला। इंटरनेट देखकर फिर कोशिश करें।', 'Change your photo to': 'फ़ोटो को इसमें बदलें', 'Change your photos to': 'फ़ोटो को इसमें बदलें', 'Most used first. Tap one.': 'सबसे ज़्यादा चलने वाला ऊपर है। एक चुनें।', 'Same as now': 'अभी यही है', 'Opens everywhere, best for forms': 'हर जगह खुलती है, फ़ॉर्म के लिए सबसे अच्छी', 'All photos in one file, for documents': 'सारी फ़ोटो एक फ़ाइल में, काग़ज़ों के लिए', 'Old and simple, only 256 colours': 'पुराना तरीक़ा, सिर्फ़ 256 रंग', 'For printing shops, very big file': 'प्रिंट की दुकान के लिए, बहुत बड़ी फ़ाइल', 'GIF suits drawings and logos. Photos lose some colour and are kept up to 1200 px wide.': 'GIF चित्र और लोगो के लिए ठीक है। फ़ोटो के कुछ रंग कम होते हैं और साइज़ 1200 px तक रहता है।', 'TIFF files are very big. Use them only if a printing shop asks.': 'TIFF फ़ाइल बहुत बड़ी होती है। प्रिंट की दुकान माँगे तभी बनाएँ।', 'Save GIF': 'GIF सेव करें', 'Save TIFF': 'TIFF सेव करें', 'Sharpest, bigger file': 'सबसे साफ़, फ़ाइल बड़ी', 'Small file for websites': 'वेबसाइट के लिए छोटी फ़ाइल', 'All photos in one file': 'सारी फ़ोटो एक फ़ाइल में',
+  'Good for marksheets, certificates and ID cards.': 'मार्कशीट, सर्टिफ़िकेट और ID कार्ड के लिए अच्छा।', 'Most forms accept JPG.': 'ज़्यादातर फ़ॉर्म JPG लेते हैं।', 'Good for logos and screenshots.': 'लोगो और स्क्रीनशॉट के लिए अच्छा।', 'Some forms do not accept WebP.': 'कुछ फ़ॉर्म WebP नहीं लेते।', 'The photos keep their full width and height.': 'फ़ोटो की चौड़ाई और ऊँचाई वही रहती है।', 'PNG files from a camera photo can be several times bigger than the JPG.': 'कैमरे की फ़ोटो PNG में कई गुना बड़ी हो सकती है।',
+  '← Move earlier': '← पहले करें', 'Move later →': 'बाद में करें →', 'Removes shadows and makes text clear. Do not use it on a face or colour photo.': 'परछाईं हटती है और अक्षर साफ़ होते हैं। चेहरे या रंगीन फ़ोटो पर न लगाएँ।', 'Page size': 'पेज का साइज़', 'A4 paper': 'A4 काग़ज़', 'Same as photo': 'फ़ोटो जितना', 'Size limit for the whole PDF': 'पूरी PDF की KB सीमा', 'No limit': 'सीमा नहीं', 'Or type your own limit (KB)': 'या अपनी सीमा लिखें (KB)', 'File name': 'फ़ाइल का नाम', 'Save PDF': 'PDF सेव करें', 'The file could not be saved here.': 'यहाँ फ़ाइल सेव नहीं हो सकी।', 'Saved. All photos are saved.': 'सेव हो गया। सारी फ़ोटो सेव हो गईं।', 'Save JPG': 'JPG सेव करें', 'Save PNG': 'PNG सेव करें', 'Save WebP': 'WebP सेव करें',
+  'The limit is small for this many pages. Check below that the text is clear. If not, use fewer photos or a bigger limit.': 'इतने पेज के लिए सीमा कम है। नीचे देखें कि अक्षर साफ़ हैं। नहीं हैं तो फ़ोटो कम करें या सीमा बढ़ाएँ।', 'Only 15 photos fit. The rest were left out.': '15 फ़ोटो ही आती हैं। बाकी छोड़ दी गईं।',
+  'Share': 'शेयर करें', 'Saved in your Gallery, in the PicTrim folder.': 'गैलरी के PicTrim फ़ोल्डर में सेव हो गया।', 'Saved in Downloads, in the PicTrim folder.': 'डाउनलोड के PicTrim फ़ोल्डर में सेव हो गया।', 'PicTrim needs permission to save. Tap Save and choose Allow.': 'सेव करने के लिए अनुमति चाहिए। फिर से सेव दबाएँ और Allow चुनें।', 'Could not save. Check that your phone has free space.': 'सेव नहीं हुआ। देखें कि फ़ोन में जगह है।', 'This Android version cannot open HEIC photos. It needs Android 9 or newer.': 'इस Android में HEIC फ़ोटो नहीं खुलती। Android 9 या नया चाहिए।',
+  'Language': 'भाषा', 'Size limit to start with': 'शुरू में KB की सीमा', 'New photos open with this limit. You can still change it each time.': 'नई फ़ोटो इसी सीमा के साथ खुलेगी। हर बार बदल भी सकते हैं।', 'Your data': 'आपका डेटा', 'Your presets and settings are kept only on this device. Your photos are never uploaded.': 'आपकी सेटिंग सिर्फ़ इसी फ़ोन में रहती है। फ़ोटो कहीं अपलोड नहीं होती।', 'Delete presets and settings': 'सारी सेटिंग हटाएँ', 'Tap again to delete everything': 'सब हटाने के लिए फिर दबाएँ', 'Deleted': 'हट गया',
+};
+const HIP = [
+  [/^(\d+) of 15 photos\.$/, '$1 / 15 फ़ोटो।'], [/^(\d+) of 15 photos\. Page 1.+$/, '$1 / 15 फ़ोटो। PDF में पेज 1 सबसे पहले आएगा।'], [/^Save all (\d+) photos$/, 'सभी $1 फ़ोटो सेव करें'], [/^Saving (\d+) of (\d+)$/, '$1 / $2 सेव हो रही है'], [/^Page (\d+)$/, 'पेज $1'], [/^Photo (\d+)$/, 'फ़ोटो $1'], [/^Make the paper white on page (\d+)$/, 'पेज $1 का काग़ज़ सफ़ेद करें'], [/^Make PDF with (\d+) pages?$/, '$1 पेज की PDF बनाएँ'], [/^Convert (\d+) photos? to (.+)$/, '$1 फ़ोटो को $2 बनाएँ'], [/^(\d+) photos? changed to (.+)\.$/, '$1 फ़ोटो $2 बन गई।'],
+  [/^(Preparing|Fitting) page (\d+) of (\d+)$/, 'पेज $2 / $3 बन रहा है'], [/^Converting photo (\d+) of (\d+)$/, 'फ़ोटो $1 / $2 बदल रही है'], [/^PDF ready: (\d+) pages?, (.+ [KM]B)\. Under (.+ KB)\.$/, 'PDF तैयार: $1 पेज, $2। $3 से कम।'], [/^PDF ready: (\d+) pages?, (.+ [KM]B)\.$/, 'PDF तैयार: $1 पेज, $2।'], [/^The PDF is (.+), bigger than (.+)\. Use.+$/, 'PDF $1 की है, $2 से बड़ी। फ़ोटो कम करें या सीमा बढ़ाएँ।'], [/^(\d+ × \d+ px), (.+) before, saved$/, '$1, पहले $2, सेव हो गई'], [/^(\d+ × \d+ px), (.+) before$/, '$1, पहले $2'],
+  [/^Photo (\d+) of (\d+), (.+)$/, 'फ़ोटो $1 / $2, $3'], [/^(\d+) of (\d+) photos\. Tap a photo to set it\.$/, '$1 / $2 फ़ोटो। सेटिंग के लिए फ़ोटो दबाएँ।'], [/^Use these settings for all (\d+) photos$/, 'यही सेटिंग सभी $1 फ़ोटो पर लगाएँ'],
+  [/^Compress (\d+) photos$/, '$1 फ़ोटो छोटी करें'], [/^Compressing photo (\d+) of (\d+)$/, 'फ़ोटो $1 / $2 छोटी हो रही है'], [/^Check the size for (.+)$/, '$1 का साइज़ देखें'], [/^Save photo (\d+) of (\d+)$/, 'फ़ोटो $1 / $2 सेव करें'],
+  [/^Under (.+?)\. (\d+)% smaller than before\.$/, '$1 से कम। पहले से $2% छोटी।'], [/^(\d+)% smaller than before\.$/, 'पहले से $1% छोटी।'], [/^Under (.+?)\. Your photo is ready\.$/, '$1 से कम। आपकी फ़ोटो तैयार है।'], [/^Already under (.+?)\. The photo was not changed\.$/, 'पहले से ही $1 से कम है। फ़ोटो नहीं बदली।'],
+  [/^Not under (.+?) yet\..+$/, 'अभी $1 से कम नहीं हुई। इतनी चौड़ाई और ऊँचाई इस सीमा के लिए ज़्यादा है। "सेटिंग बदलें" दबाकर कम करें।'], [/^Took (.+) seconds on this device\.$/, '$1 सेकंड लगे।'], [/^(.+) before, saved$/, 'पहले $1, सेव हो गई'], [/^([\d.]+ [KM]B) before$/, 'पहले $1'],
+  [/^(.+) saved\. All photos are saved\.$/, '$1 सेव हो गई। सारी फ़ोटो सेव हो गईं।'], [/^(.+) saved\.$/, '$1 सेव हो गई।'], [/^(.+) removed$/, '$1 हटाई गई'], [/^New size: (.+? px)\. Nothing is cut\.$/, 'नया साइज़: $1। कुछ नहीं कटेगा।'], [/^New size: (.+? px)\. This is bigger.+$/, 'नया साइज़: $1। यह फ़ोटो से बड़ा है, इसलिए थोड़ी धुंधली लग सकती है।'], [/^New size: (.+? px)\. Extra.+$/, 'नया साइज़: $1। बाहर के किनारे कटेंगे, फ़ोटो खिंचेगी नहीं।'],
+  [/^(Single compress|Batch compress|Resize|Crop and rotate), (.+), (under .+|Best|Balanced|Smallest)$/, (m, a, b, c) => HI[a] + ', ' + (HI[b] || b.replace(/^Crop (.+)$/, (n, r) => HI.Crop + ' ' + (HI[r] || r))) + ', ' + (HI[c] || c.replace(/^under (.+)$/, '$1 से कम'))], [/^(Passport photo|Square photo|Signature|My own size), (\d+ × \d+ px)$/, (m, a, b) => HI[a] + ', ' + b],
+  [/^([\d.]+) to ([\d.]+) KB$/, '$1 से $2 KB'], [/^Between (\S+) and (\S+) KB$/, '$1 और $2 KB के बीच'], [/^Between (\S+) and (\S+) KB\. Blank.+$/, '$1 और $2 KB के बीच। कम से कम साइज़ के लिए खाली डेटा जोड़ा गया, फ़ोटो वही है।'], [/^Under (\S+) KB$/, '$1 KB से कम'], [/^Bigger than (\S+) KB\..+$/, '$1 KB से बड़ी है। सीमा बढ़ाएँ या चौड़ाई और ऊँचाई कम करें।'],
+  [/^Could not open (.+)\. The HEIC file looks damaged\.$/, '$1 नहीं खुली। HEIC फ़ाइल ख़राब लगती है।'],
+  [/^Could not open (.+)\. This type of file is not supported\.$/, '$1 नहीं खुली। इस तरह की फ़ाइल नहीं चलती।'],
+];
+function hindi(t) { const k = t.trim(); if (!k) return t; if (HI[k]) return t.replace(k, HI[k]); for (const [r, to] of HIP) if (r.test(k)) return t.replace(k, k.replace(r, to)); return t; }
+const was = new WeakMap();
+function words(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n = root.nodeType === 3 ? root : w.nextNode();
+  for (; n; n = w.nextNode()) {
+    if (n.parentNode && n.parentNode.closest && n.parentNode.closest('[data-raw]')) continue;
+    if (prefs.lang === 'hi') { const t = hindi(n.data); if (t !== n.data) { was.set(n, [n.data, t]); n.data = t; } }
+    else { const o = was.get(n); if (o && o[1] === n.data) n.data = o[0]; }
+  }
+}
+const watcher = new MutationObserver((list) => { if (prefs.lang === 'hi') for (const m of list) if (m.type === 'characterData') words(m.target); else m.addedNodes.forEach(words); });
+watcher.observe(document.querySelector('main'), { childList: true, characterData: true, subtree: true });
+function speak() { document.documentElement.lang = prefs.lang; words(document.querySelector('main')); }
+speak(); open(location.hash.slice(1)); window.started = true; if (APP) window.pictrimShared();
+
+saver = droid; $('save').hidden = $('fsave').hidden = $('csave').hidden = !saver;
+}
+</script>
+</body>
+</html>

@@ -1,333 +1,279 @@
 package com.pictrim.app
 
-import android.content.ClipData
-import android.content.Context
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Intent
-import android.graphics.BitmapFactory
+import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
-import kotlin.math.roundToInt
+import java.io.FileInputStream
+import java.util.concurrent.Executors
 
+/** Shows the app in assets/index.html and gives it what a page cannot do: saving, sharing, HEIC. */
 class MainActivity : ComponentActivity() {
+    private lateinit var web: WebView
+    private lateinit var files: Files
+    private val work = Executors.newSingleThreadExecutor()
+
+    private var picking: ValueCallback<Array<Uri>>? = null
+    private var waitingToSave: String? = null
+    private var received = JSONArray()
+    private var ready = false
+
+    private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        val uris = ArrayList<Uri>()
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            val clip = data.clipData
+            if (clip != null) {
+                for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris.add(it) }
+            } else {
+                data.data?.let { uris.add(it) }
+            }
+        }
+        picking?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+        picking = null
+    }
+
+    private val askToSave = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val id = waitingToSave
+        waitingToSave = null
+        if (id != null) { if (granted) saveNow(id) else done(id, false, "permission") }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        val shared = sharedUris(intent)
-        setContent {
-            MaterialTheme {
-                PicTrimScreen(shared)
+        files = Files(this)
+        files.clear()
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
+
+        val background = Color.rgb(0xF5, 0xF7, 0xFB)
+        web = WebView(this)
+        web.setBackgroundColor(background)
+        val root = FrameLayout(this)
+        root.setBackgroundColor(background)
+        root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+        // Keeps the app clear of the status bar, the camera hole and the keyboard
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val space = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(space.left, space.top, space.right, space.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.allowFileAccess = false
+        web.settings.allowContentAccess = true
+        web.addJavascriptInterface(Bridge(), "PicTrimAndroid")
+
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/made/") { path -> serve(files.made(path), "image/jpeg") }
+            .addPathHandler("/shared/") { path -> serve(files.shared(path), "application/octet-stream") }
+            .build()
+
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                loader.shouldInterceptRequest(request.url)
+
+            // Nothing but the app itself ever opens here
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                request.url.host != WebViewAssetLoader.DEFAULT_DOMAIN
+
+            override fun onPageFinished(view: WebView, url: String) {
+                ready = true
+            }
+
+            // Very large photos can use up the memory. Start again in place of closing.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                root.removeView(view)
+                view.destroy()
+                recreate()
+                return true
             }
         }
-    }
 
-    /** Photos sent to PicTrim from another app's Share button. */
-    private fun sharedUris(i: Intent?): List<Uri> = when (i?.action) {
-        Intent.ACTION_SEND ->
-            listOfNotNull(IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java))
-        Intent.ACTION_SEND_MULTIPLE ->
-            IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
-        else -> emptyList()
-    }
-}
-
-private val SIZE_PRESETS = listOf(0 to "Original", 3840 to "4K", 1920 to "1920 px", 1280 to "1280 px", 1080 to "1080 px", 720 to "720 px")
-
-@Composable
-fun PicTrimScreen(initial: List<Uri>) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val prefs = remember { context.getSharedPreferences("pictrim", Context.MODE_PRIVATE) }
-
-    var photos by remember { mutableStateOf(initial) }
-    var maxSide by remember { mutableIntStateOf(prefs.getInt("maxSide", 1920)) }
-    var format by remember { mutableStateOf(OutFormat.entries[prefs.getInt("format", 0).coerceIn(0, OutFormat.entries.size - 1)]) }
-    var quality by remember { mutableFloatStateOf(prefs.getInt("quality", 80).toFloat()) }
-    var useTarget by remember { mutableStateOf(prefs.getBoolean("useTarget", false)) }
-    var targetText by remember { mutableStateOf(prefs.getInt("targetKb", 200).toString()) }
-    var folder by remember { mutableStateOf(prefs.getString("folder", null)?.let(Uri::parse)) }
-    var savedTotal by remember { mutableLongStateOf(prefs.getLong("savedTotal", 0L)) }
-
-    var preview by remember { mutableStateOf<Output?>(null) }
-    var originalSize by remember { mutableLongStateOf(-1L) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-
-    fun currentSettings() = Settings(
-        maxSide = maxSide,
-        format = format,
-        quality = quality.roundToInt(),
-        targetKb = if (useTarget) targetText.toIntOrNull()?.coerceAtLeast(5) else null,
-    )
-
-    val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-        if (uris.isNotEmpty()) {
-            photos = uris
-            message = null
-        }
-    }
-
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
-        if (tree != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    tree,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-            }
-            prefs.edit().putString("folder", tree.toString()).apply()
-            folder = tree
-            message = "Folder set. Tap Save to save your photos there."
-        }
-    }
-
-    // Live preview of the first photo, redone shortly after each change of settings.
-    val settingsKey = currentSettings()
-    LaunchedEffect(photos.firstOrNull(), settingsKey) {
-        prefs.edit()
-            .putInt("maxSide", maxSide)
-            .putInt("format", format.ordinal)
-            .putInt("quality", quality.roundToInt())
-            .putBoolean("useTarget", useTarget)
-            .putInt("targetKb", targetText.toIntOrNull() ?: 200)
-            .apply()
-        val first = photos.firstOrNull() ?: return@LaunchedEffect
-        delay(250)
-        val result = withContext(Dispatchers.Default) {
-            runCatching { ImageTools.process(context, first, settingsKey) }
-        }
-        preview = result.getOrNull()
-        originalSize = withContext(Dispatchers.IO) { ImageTools.sizeOf(context, first) }
-        result.exceptionOrNull()?.let { message = it.message ?: "PicTrim couldn't read this photo." }
-    }
-
-    fun runAll(share: Boolean) {
-        val list = photos
-        val s = currentSettings()
-        val tree = folder
-        if (!share && tree == null) {
-            message = "Pick a folder for your smaller photos first."
-            pickFolder.launch(null)
-            return
-        }
-        busy = true
-        message = null
-        scope.launch {
-            var ok = 0
-            var failed = 0
-            var saved = 0L
-            val shareUris = ArrayList<Uri>()
-            withContext(Dispatchers.IO) {
-                val shareDir = File(context.cacheDir, "shared").apply {
-                    if (share) deleteRecursively()
-                    mkdirs()
-                }
-                for (uri in list) {
-                    val done = runCatching {
-                        val out = ImageTools.process(context, uri, s)
-                        val name = ImageTools.baseNameOf(context, uri) + "_pictrim." + s.format.ext
-                        if (share) {
-                            val file = File(shareDir, name)
-                            file.writeBytes(out.bytes)
-                            shareUris += FileProvider.getUriForFile(context, context.packageName + ".files", file)
-                        } else {
-                            check(ImageTools.saveToFolder(context, tree!!, name, s.format.mime, out.bytes))
-                        }
-                        val before = ImageTools.sizeOf(context, uri)
-                        if (before > out.bytes.size) saved += before - out.bytes.size
-                    }.isSuccess
-                    if (done) ok++ else failed++
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams
+            ): Boolean {
+                picking?.onReceiveValue(null)
+                picking = callback
+                val intent = Intent(Intent.ACTION_GET_CONTENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                return try {
+                    pick.launch(intent)
+                    true
+                } catch (e: android.content.ActivityNotFoundException) {
+                    picking = null
+                    callback.onReceiveValue(null)
+                    true
                 }
             }
-            savedTotal += saved
-            prefs.edit().putLong("savedTotal", savedTotal).apply()
-            busy = false
+        }
 
-            val photosWord = if (ok == 1) "photo" else "photos"
-            message = buildString {
-                append(if (share) "Ready to share $ok $photosWord" else "Saved $ok $photosWord")
-                if (saved > 0) append(", ${ImageTools.formatBytes(saved)} smaller in total")
-                append(".")
-                if (failed > 0) append(" $failed couldn't be read.")
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                web.evaluateJavascript("window.pictrimBack ? pictrimBack() : false") { handled ->
+                    if (handled != "true") moveTaskToBack(true)
+                }
             }
+        })
 
-            if (share && shareUris.isNotEmpty()) {
-                val send = if (shareUris.size == 1) {
-                    Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, shareUris[0])
-                } else {
-                    Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, shareUris)
+        web.loadUrl("https://" + WebViewAssetLoader.DEFAULT_DOMAIN + "/assets/index.html")
+        if (savedInstanceState == null) receive(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receive(intent)
+    }
+
+    override fun onDestroy() {
+        work.shutdown()
+        super.onDestroy()
+    }
+
+    private fun serve(file: File, type: String): WebResourceResponse? =
+        if (file.isFile) WebResourceResponse(type, null, FileInputStream(file)) else null
+
+    /** Photos sent to PicTrim with another app's Share button. */
+    private fun receive(intent: Intent?) {
+        val uris: List<Uri> = when (intent?.action) {
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        if (uris.isEmpty()) return
+        work.execute {
+            val list = JSONArray()
+            for (uri in uris.take(15)) {
+                try {
+                    val key = files.receive(contentResolver.openInputStream(uri) ?: continue)
+                    list.put(
+                        JSONObject()
+                            .put("name", nameOf(uri))
+                            .put("type", contentResolver.getType(uri) ?: "image/jpeg")
+                            .put("path", "/shared/$key")
+                    )
+                } catch (e: Exception) {
+                    // This one photo cannot be read. The others still open.
                 }
-                send.type = s.format.mime
-                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                send.clipData = ClipData.newRawUri("", shareUris[0]).also { clip ->
-                    shareUris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
-                }
-                context.startActivity(Intent.createChooser(send, "Share with"))
+            }
+            runOnUiThread {
+                synchronized(this) { received = list }
+                if (ready) web.evaluateJavascript("window.started && pictrimShared()", null)
             }
         }
     }
 
-    Scaffold { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // One centered column that fits phones and stays readable on tablets.
-            Column(
-                modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+    private fun nameOf(uri: Uri): String {
+        val name = try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+        return name ?: "photo.jpg"
+    }
+
+    /** Tells the page how something it asked for ended. */
+    private fun done(id: String, ok: Boolean, text: String) = runOnUiThread {
+        web.evaluateJavascript("pictrimDone(${JSONObject.quote(id)}, $ok, ${JSONObject.quote(text)})", null)
+    }
+
+    private fun saveNow(id: String) = work.execute {
+        try {
+            files.save(id)
+            done(id, true, "")
+        } catch (e: Exception) {
+            done(id, false, "failed")
+        }
+    }
+
+    /** What the page can call. These run on a thread of their own, not on the main one. */
+    private inner class Bridge {
+        @JavascriptInterface
+        fun begin(name: String, type: String): String = files.begin(name, type)
+
+        @JavascriptInterface
+        fun chunk(id: String, base64: String) = files.add(id, base64)
+
+        @JavascriptInterface
+        fun save(id: String) = runOnUiThread {
+            // Android 9 and older ask once before an app may add to the gallery
+            val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
+            if (Build.VERSION.SDK_INT >= 29 ||
+                ContextCompat.checkSelfPermission(this@MainActivity, permission) == PackageManager.PERMISSION_GRANTED
             ) {
-                Text("PicTrim", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Compress and resize photos. No ads, no limits, works offline.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-
-                Button(
-                    onClick = {
-                        pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(if (photos.isEmpty()) "Pick photos" else "Pick other photos (${photos.size} chosen)")
-                }
-
-                preview?.let { p ->
-                    val img = remember(p) { BitmapFactory.decodeByteArray(p.bytes, 0, p.bytes.size)?.asImageBitmap() }
-                    if (img != null) {
-                        Image(
-                            bitmap = img,
-                            contentDescription = "Preview of the smaller photo",
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }
-                    Text(
-                        "Before ${ImageTools.formatBytes(originalSize)}, after ${ImageTools.formatBytes(p.bytes.size.toLong())} · ${p.width} × ${p.height} px",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                }
-
-                Text("Longest side", style = MaterialTheme.typography.titleSmall)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SIZE_PRESETS.forEach { (px, label) ->
-                        FilterChip(selected = maxSide == px, onClick = { maxSide = px }, label = { Text(label) })
-                    }
-                }
-
-                Text("Format", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutFormat.entries.forEach { f ->
-                        FilterChip(selected = format == f, onClick = { format = f }, label = { Text(f.label) })
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Fit under a file size", modifier = Modifier.weight(1f))
-                    Switch(checked = useTarget, onCheckedChange = { useTarget = it })
-                }
-                if (useTarget) {
-                    OutlinedTextField(
-                        value = targetText,
-                        onValueChange = { v -> targetText = v.filter(Char::isDigit).take(6) },
-                        label = { Text("Maximum size in KB") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else if (format.isLossy) {
-                    Text("Quality ${quality.roundToInt()}", style = MaterialTheme.typography.titleSmall)
-                    Slider(value = quality, onValueChange = { quality = it }, valueRange = 10f..100f)
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val label = folder?.lastPathSegment?.substringAfter(':')?.ifBlank { "Main storage" } ?: "Not chosen yet"
-                    Text("Save to: $label", modifier = Modifier.weight(1f))
-                    TextButton(onClick = { pickFolder.launch(null) }) { Text("Change") }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { runAll(share = false) },
-                        enabled = photos.isNotEmpty() && !busy,
-                        modifier = Modifier.weight(1f),
-                    ) { Text(if (photos.size > 1) "Save all ${photos.size}" else "Save") }
-                    OutlinedButton(
-                        onClick = { runAll(share = true) },
-                        enabled = photos.isNotEmpty() && !busy,
-                        modifier = Modifier.weight(1f),
-                    ) { Text("Share") }
-                }
-
-                if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-
-                Text(
-                    "Every copy has its hidden photo details, like GPS location, removed. " +
-                        "PicTrim has saved ${ImageTools.formatBytes(savedTotal)} of space for you so far.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                saveNow(id)
+            } else {
+                waitingToSave = id
+                askToSave.launch(permission)
             }
+        }
+
+        @JavascriptInterface
+        fun share(ids: String) = runOnUiThread { startActivity(files.shareIntent(ids.split(','))) }
+
+        @JavascriptInterface
+        fun decode(id: String) {
+            if (Build.VERSION.SDK_INT < 28) {
+                done(id, false, "old")
+                return
+            }
+            work.execute {
+                try {
+                    files.heicToJpeg(id)
+                    done(id, true, "")
+                } catch (e: Exception) {
+                    done(id, false, "failed")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun shared(): String = synchronized(this@MainActivity) {
+            val list = received.toString()
+            received = JSONArray()
+            list
         }
     }
 }
