@@ -92,9 +92,9 @@ tap("Choose from this device")
 # Android 11 lists the file by name, newer ones show a picture that says when it was taken
 first, x, y = wait_for(("smoke.png", "Photo taken", "No items"))
 if "No items" in first:
-    # Android 11 opens on an empty list of recent photos: go to the folder
+    # Android 11 opens on an empty list of recent photos: go to the folder on the device
     tap("Show roots")
-    tap("Images")
+    tap("Android SDK built")
     tap("Pictures")
     _, x, y = wait_for("smoke.png")
 picture("picker.png")
