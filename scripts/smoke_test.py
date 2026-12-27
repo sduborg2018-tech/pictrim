@@ -97,6 +97,8 @@ if "No items" in first:
     tap("Show roots")
     tap("Android SDK built")
     _, x, y = wait_for("smoke.png")
+    # Brings the photo up from the bottom edge
+    shell("input swipe 160 450 160 150 400")
 picture("picker.png")
 for _ in range(6):
     # The picker ignores a tap while its side menu is still closing
@@ -104,7 +106,8 @@ for _ in range(6):
     there = [w for w in words() if any(t in w[0] for t in ("smoke.png", "Photo taken"))]
     if not there:
         break
-    shell(f"input tap {there[-1][1]} {there[-1][2] - 60}")
+    print("tap", there[0], shell("wm size").strip())
+    shell(f"input tap {there[0][1]} {there[0][2]}")
 wait_for("What do you want to do?")
 picture("photo.png")
 print("::notice::A photo from the phone's own picker opens")
