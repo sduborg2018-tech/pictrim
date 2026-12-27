@@ -100,14 +100,28 @@ if "No items" in first:
     # Brings the photo up from the bottom edge
     shell("input swipe 160 450 160 150 400")
 picture("picker.png")
-for _ in range(6):
+for turn in range(6):
     # The picker ignores a tap while its side menu is still closing
     time.sleep(2)
-    there = [w for w in words() if any(t in w[0] for t in ("smoke.png", "Photo taken"))]
+    seen = words()
+    there = [w for w in seen if any(t in w[0] for t in ("smoke.png", "Photo taken"))]
     if not there:
         break
-    print("tap", there[0], shell("wm size").strip())
-    shell(f"input tap {there[0][1]} {there[0][2]}")
+    _, x, y = there[0]
+    if turn % 3 == 0:
+        shell(f"input tap {x} {y}")
+    elif turn % 3 == 1:
+        shell(f"input tap {x // 2} {y - 40}")
+    else:
+        # A long press marks the photo, then the button at the top hands it over
+        shell(f"input swipe {x} {y} {x} {y} 1200")
+        time.sleep(2)
+        for text, bx, by in words():
+            if text.upper() in ("SELECT", "OPEN"):
+                shell(f"input tap {bx} {by}")
+                break
+        else:
+            print("after a long press:", " | ".join(t[0] for t in words()))
 wait_for("What do you want to do?")
 picture("photo.png")
 print("::notice::A photo from the phone's own picker opens")
@@ -131,7 +145,7 @@ for _ in range(2):
     shell("input keyevent 4")
     time.sleep(1)
 wait_for("Batch compress")
-if "FATAL EXCEPTION" in adb("logcat", "-d"):
+if f"Process: {PACKAGE}" in adb("logcat", "-d"):
     stop("PicTrim crashed")
 picture("screen.png")
 print("::notice::Everything worked")
