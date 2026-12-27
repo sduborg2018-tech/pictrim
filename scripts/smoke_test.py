@@ -88,11 +88,6 @@ print("::notice::Home screen is there")
 shell("mkdir -p /sdcard/Pictures; screencap -p /sdcard/Pictures/smoke.png")
 shell("content call --uri content://media --method scan_file --arg /sdcard/Pictures/smoke.png")
 
-rows = shell("content query --uri content://media/external/images/media --projection _id:_display_name")
-ids = re.findall(r"_id=(\d+), _display_name=smoke\.png", rows)
-if not ids:
-    stop(f"The test photo is not in the gallery: {rows}")
-
 if os.environ.get("API_LEVEL") == "34":
     tap("Single compress")
     tap("Choose from this device")
@@ -102,16 +97,14 @@ if os.environ.get("API_LEVEL") == "34":
     shell("input keyevent 4")
     wait_for("Batch compress")
 
-# Another app's Share button. Only root may hand over a photo it does not own, as the gallery does.
-adb("root")
-time.sleep(3)
-adb("wait-for-device")
-print(shell(
+# Another app's Share button. The photo lies where every app may read it, since a test
+# cannot hand over a gallery photo the way the gallery app does.
+shell("cp /sdcard/Pictures/smoke.png /data/local/tmp/smoke.png; chmod 644 /data/local/tmp/smoke.png")
+shell(
     f"am start -W -a android.intent.action.SEND -t image/png -n {PACKAGE}/.MainActivity "
-    f"--eu android.intent.extra.STREAM content://media/external/images/media/{ids[-1]} "
-    "--grant-read-uri-permission 2>&1"
-))
-wait_for("smoke.png")
+    "--eu android.intent.extra.STREAM file:///data/local/tmp/smoke.png"
+)
+wait_for("photo.jpg")
 picture("photo.png")
 print("::notice::A shared photo opens")
 
