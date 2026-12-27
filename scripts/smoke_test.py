@@ -90,7 +90,13 @@ shell("content call --uri content://media --method scan_file --arg /sdcard/Pictu
 tap("Single compress")
 tap("Choose from this device")
 # Android 11 lists the file by name, newer ones show a picture that says when it was taken
-_, x, y = wait_for(("smoke.png", "Photo taken"))
+first, x, y = wait_for(("smoke.png", "Photo taken", "No items"))
+if "No items" in first:
+    # Android 11 opens on an empty list of recent photos: go to the folder
+    tap("Show roots")
+    tap("Images")
+    tap("Pictures")
+    _, x, y = wait_for("smoke.png")
 picture("picker.png")
 shell(f"input tap {x} {y}")
 wait_for("What do you want to do?")
