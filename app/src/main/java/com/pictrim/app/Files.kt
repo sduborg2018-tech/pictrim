@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -51,6 +52,13 @@ class Files(private val context: Context) {
         val key = next.getAndIncrement().toString()
         input.use { from -> FileOutputStream(shared(key)).use { from.copyTo(it) } }
         return key
+    }
+
+    /** What a received photo really is, whatever the other app said. */
+    fun typeOf(key: String): String? {
+        val look = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(shared(key).path, look)
+        return look.outMimeType
     }
 
     /** Photos go to Pictures/PicTrim, PDF files to Downloads/PicTrim. */

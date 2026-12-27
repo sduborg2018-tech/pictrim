@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity() {
                     list.put(
                         JSONObject()
                             .put("name", nameOf(uri))
-                            .put("type", contentResolver.getType(uri) ?: "image/jpeg")
+                            .put("type", files.typeOf(key) ?: contentResolver.getType(uri) ?: "")
                             .put("path", "/shared/$key")
                     )
                 } catch (e: Exception) {
