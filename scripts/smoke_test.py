@@ -85,6 +85,7 @@ print("::notice::Home screen is there")
 
 # A photo to work on: a picture of the screen itself, put into the gallery
 shell("mkdir -p /sdcard/Pictures; screencap -p /sdcard/Pictures/smoke.png")
+shell("cp /sdcard/Pictures/smoke.png /sdcard/smoke.png; rm /sdcard/screen.png")
 shell("content call --uri content://media --method scan_file --arg /sdcard/Pictures/smoke.png")
 
 tap("Single compress")
@@ -95,7 +96,6 @@ if "No items" in first:
     # Android 11 opens on an empty list of recent photos: go to the folder on the device
     tap("Show roots")
     tap("Android SDK built")
-    tap("Pictures")
     _, x, y = wait_for("smoke.png")
 picture("picker.png")
 shell(f"input tap {x} {y}")
