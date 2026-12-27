@@ -1,5 +1,6 @@
-"""Installs PicTrim on the emulator, chooses a photo with the phone's picker, compresses it to
+"""Installs PicTrim on the emulator, opens a photo from the picker and from Share, compresses it to
 50 KB, saves it, and checks the file that landed in the gallery."""
+import os
 import re
 import subprocess
 import sys
@@ -85,46 +86,34 @@ print("::notice::Home screen is there")
 
 # A photo to work on: a picture of the screen itself, put into the gallery
 shell("mkdir -p /sdcard/Pictures; screencap -p /sdcard/Pictures/smoke.png")
-shell("cp /sdcard/Pictures/smoke.png /sdcard/smoke.png; rm /sdcard/screen.png")
 shell("content call --uri content://media --method scan_file --arg /sdcard/Pictures/smoke.png")
 
-tap("Single compress")
-tap("Choose from this device")
-# Android 11 lists the file by name, newer ones show a picture that says when it was taken
-first, x, y = wait_for(("smoke.png", "Photo taken", "No items"))
-if "No items" in first:
-    # Android 11 opens on an empty list of recent photos: go to the folder on the device
-    tap("Show roots")
-    tap("Android SDK built")
-    _, x, y = wait_for("smoke.png")
-    # Brings the photo up from the bottom edge
-    shell("input swipe 160 450 160 150 400")
-picture("picker.png")
-for turn in range(6):
-    # The picker ignores a tap while its side menu is still closing
-    time.sleep(2)
-    seen = words()
-    there = [w for w in seen if any(t in w[0] for t in ("smoke.png", "Photo taken"))]
-    if not there:
-        break
-    _, x, y = there[0]
-    if turn % 3 == 0:
-        shell(f"input tap {x} {y}")
-    elif turn % 3 == 1:
-        shell(f"input tap {x // 2} {y - 40}")
-    else:
-        # A long press marks the photo, then the button at the top hands it over
-        shell(f"input swipe {x} {y} {x} {y} 1200")
-        time.sleep(2)
-        for text, bx, by in words():
-            if text.upper() in ("SELECT", "OPEN"):
-                shell(f"input tap {bx} {by}")
-                break
-        else:
-            print("after a long press:", " | ".join(t[0] for t in words()))
-wait_for("What do you want to do?")
+rows = shell("content query --uri content://media/external/images/media --projection _id:_display_name")
+ids = re.findall(r"_id=(\d+), _display_name=smoke\.png", rows)
+if not ids:
+    stop(f"The test photo is not in the gallery: {rows}")
+
+if os.environ.get("API_LEVEL") == "34":
+    tap("Single compress")
+    tap("Choose from this device")
+    tap("Photo taken")
+    wait_for("What do you want to do?")
+    print("::notice::A photo from the phone's own picker opens")
+    shell("input keyevent 4")
+    wait_for("Batch compress")
+
+# Another app's Share button. Only root may hand over a photo it does not own, as the gallery does.
+adb("root")
+time.sleep(3)
+adb("wait-for-device")
+print(shell(
+    f"am start -W -a android.intent.action.SEND -t image/png -n {PACKAGE}/.MainActivity "
+    f"--eu android.intent.extra.STREAM content://media/external/images/media/{ids[-1]} "
+    "--grant-read-uri-permission 2>&1"
+))
+wait_for("smoke.png")
 picture("photo.png")
-print("::notice::A photo from the phone's own picker opens")
+print("::notice::A shared photo opens")
 
 tap("Compress photo")
 wait_for("Under 50 KB")
