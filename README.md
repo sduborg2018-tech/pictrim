@@ -1,5 +1,7 @@
 # PicTrim
 
+**[Download the APK](https://github.com/sduborg2018-tech/pictrim/releases/latest)**
+
 Makes photos ready for forms and uploads, on any Android phone or tablet (Android 7.0 and newer).
 No ads. No internet permission, so photos cannot leave the device. In English and Hindi.
 
@@ -22,5 +24,9 @@ Push to GitHub; `.github/workflows/build.yml` builds `app-debug.apk`.
 `.github/workflows/test.yml` then runs the app on Android 11 and Android 14:
 it compresses a photo, saves it and checks the file.
 
-Before publishing on Google Play, change `applicationId` in `app/build.gradle.kts`
-to an ID of your own and sign a release build with your own key.
+Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which puts the APK on the
+[download page](https://github.com/sduborg2018-tech/pictrim/releases/latest).
+
+The Play Store file must be signed with your own key. Never put that key in this repository.
+
+[Privacy policy](PRIVACY.md)

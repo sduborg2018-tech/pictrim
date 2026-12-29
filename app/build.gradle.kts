@@ -18,6 +18,9 @@ android {
 
     buildTypes {
         release {
+            // The APK on GitHub carries the test signature. The Play Store file is signed again
+            // with the owner's own key, which must never be put in this repository.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
