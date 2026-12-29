@@ -108,6 +108,7 @@ wait_for("photo.jpg")
 picture("photo.png")
 print("::notice::A shared photo opens")
 
+tap("50 KB")
 tap("Compress photo")
 wait_for("Under 50 KB")
 tap("Save photo")
