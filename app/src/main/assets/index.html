@@ -229,6 +229,7 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(92vw,400px);color:var(
 <div class="view" id="view" tabindex="0" aria-label="Photo preview"><img id="shown" alt=""></div>
 <p class="good" id="okay" hidden></p><p class="err" id="warn" hidden></p>
 <div class="two"><div class="box">Before<b id="bSize"></b><span id="bDim"></span></div><div class="box after">After<b id="aSize"></b><span id="aDim"></span></div></div>
+<label id="nameL">File name<input class="txt" id="nameEdit" maxlength="60" autocomplete="off"></label>
 <div class="card list" id="list" style="padding:0;gap:0;overflow:hidden"></div>
 <p class="note" id="took"></p>
 <div class="two"><button data-act="back">Change settings</button><button data-act="new">Start with new photos</button></div>
@@ -265,7 +266,7 @@ const RATIOS = { Free: 0, Passport: 35 / 45, Square: 1, '4:3': 4 / 3, '4:5': 4 /
 const SIZES = [['Passport photo', 413, 531], ['Square ID photo', 600, 600], ['A4 document', 1240, 1754], ['Signature', 400, 150]];
 const WEB = [['Half size', 0, 0], ['Full HD', 1920, 1080], ['Instagram post', 1080, 1350], ['Instagram story', 1080, 1920], ['YouTube thumbnail', 1280, 720], ['A4 document', 1240, 1754]];
 const BASE = { method: 'original', ratio: 'Free', rw: '413', rh: '531', lock: false, mode: 'exact', target: '50', unit: 'KB', level: '0.75' };
-let gone = null, clock = 0, photos = [], sel = 0, max = 1, view = 'after', full = false, drag = null, saver = null, job = 0;
+let gone = null, clock = 0, photos = [], sel = 0, max = 1, view = 'after', full = false, drag = null, saver = null, job = 0, nameShown = -1;
 
 const TOOLS = {
   single: { name: 'Single compress', note: 'One photo under your KB limit', max: 1, set: {}, icon: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>' },
@@ -569,10 +570,11 @@ function result() {
   $('warn').hidden = !o.over && !tiny;
   $('warn').textContent = o.over ? 'Not under ' + lim + ' yet. This width and height are too big for that limit. Tap Change settings and lower one of them.' : 'This limit is very small for this photo. Tap Zoom in and check that faces and text are clear.';
   $('saveBtn').textContent = photos.every((x) => x.saved) ? 'Save again' : photos.length > 1 ? 'Save all ' + photos.length + ' photos' : 'Save photo';
+  if (nameShown !== sel) { nameShown = sel; $('nameEdit').value = p.customName || p.name.replace(/\.[^.]*$/, '') + '_pictrim'; }
   $('list').hidden = photos.length < 2;
   $('list').innerHTML = photos.map((x, i) => `<button data-row="${i}" aria-pressed="${i === sel}"><img src="${x.out.url}" alt=""><span class="grow"><b>${esc(x.name)}</b>${fmt(x.file.size)} before${x.saved ? ', saved' : ''}</span><strong class="${x.out.over ? 'bad' : ''}">${fmt(x.out.blob.size)}</strong></button>`).join('');
 }
-const outName = (p) => ({ filename: p.name.replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N} ._-]/gu, '_') + '_pictrim.jpg', data: p.out.blob });
+const outName = (p) => ({ filename: (p.customName || p.name.replace(/\.[^.]*$/, '') + '_pictrim').replace(/[^\p{L}\p{N} ._-]/gu, '_').trim().slice(0, 60) + '.jpg', data: p.out.blob });
 const why = (e) => e && e.code === 'permission' ? 'PicTrim needs permission to save. Tap Save and choose Allow.' : 'Could not save. Check that your phone has free space.';
 async function save() {
   const b = $('saveBtn'); b.disabled = true;
@@ -604,8 +606,8 @@ document.addEventListener('click', (e) => {
   else if (d.view) { view = d.view; result(); }
   else if (d.row) { sel = +d.row; result(); }
   else if (d.act === 'add') $('file').click();
-  else if (d.act === 'undo') { photos.splice(Math.min(gone.at, photos.length), 0, gone.p); sel = photos.indexOf(gone.p); gone = null; $('toast').hidden = true; draw(); }
-  else if (d.act === 'del') { forget(); gone = { p, at: sel }; $('toastText').textContent = p.name + ' removed'; $('toast').hidden = false; clock = setTimeout(forget, 8000); photos.splice(sel, 1); sel = Math.max(0, Math.min(sel, photos.length - 1)); say(''); draw(); }
+  else if (d.act === 'undo') { photos.splice(Math.min(gone.at, photos.length), 0, gone.p); sel = photos.indexOf(gone.p); gone = null; $('toast').hidden = true; nameShown = -1; draw(); }
+  else if (d.act === 'del') { forget(); gone = { p, at: sel }; $('toastText').textContent = p.name + ' removed'; $('toast').hidden = false; clock = setTimeout(forget, 8000); photos.splice(sel, 1); sel = Math.max(0, Math.min(sel, photos.length - 1)); say(''); nameShown = -1; draw(); }
   else if (d.act === 'all') { photos.forEach((x) => { if (x !== p) { x.set = { ...p.set }; x.crop = p.set.ratio === 'Free' ? { ...p.crop } : cropBox(x, p.set.ratio); } }); draw(); }
   else if (d.act === 'lock') { const lock = !p.set.lock; put({ lock, ...(lock && +p.set.rw > 0 ? { rh: String(Math.max(1, Math.round(p.set.rw * p.h / p.w))) } : {}) }); }
   else if (d.act === 'go') go();
@@ -613,13 +615,14 @@ document.addEventListener('click', (e) => {
   else if (d.act === 'save') save();
   else if (d.act === 'share') saver.share(photos.map(outName));
   else if (d.act === 'back') { $('done').hidden = true; $('edit').hidden = false; draw(); }
-  else if (d.act === 'new') { photos.forEach(drop); photos = []; sel = 0; $('done').hidden = true; $('edit').hidden = false; draw(); }
+  else if (d.act === 'new') { photos.forEach(drop); photos = []; sel = 0; nameShown = -1; $('done').hidden = true; $('edit').hidden = false; draw(); }
 });
 function byPercent(p, v) { p.pct = String(v); const k = (+v || 0) / 100; Object.assign(p.set, { rw: String(Math.round(p.w * k)), rh: String(Math.round(p.h * k)), lock: true }); }
 function byPrint(p) {
   const f = (id, d) => { if (!$(id).value) $(id).value = d; return parseFloat($(id).value.replace(',', '.')) || 0; }, dpi = f('dpi', '300');
   Object.assign(p.set, { rw: String(Math.round(f('cmw', p.w < p.h ? '10' : '15') / 2.54 * dpi)), rh: String(Math.round(f('cmh', p.w < p.h ? '15' : '10') / 2.54 * dpi)), lock: false });
 }
+$('nameEdit').addEventListener('input', (e) => { photos[sel].customName = e.target.value; });
 $('pctIn').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 3); byPercent(photos[sel], e.target.value); draw(); });
 for (const id of ['cmw', 'cmh', 'dpi']) $(id).addEventListener('input', (e) => {
   e.target.value = e.target.value.replace(/[^0-9.,]/g, '').slice(0, 5); const n = (i) => parseFloat($(i).value.replace(',', '.')) || 0, p = photos[sel];
@@ -1060,7 +1063,7 @@ function open(id, preset) {
   else if (id === 'presets') { $('presets').hidden = false; listPresets(); }
   else if (id === 'settings') { $('settings').hidden = false; listSettings(); }
   else {
-    if (last !== id) { photos.forEach(drop); photos = []; sel = 0; start = null; ru = 'px'; }
+    if (last !== id) { photos.forEach(drop); photos = []; sel = 0; nameShown = -1; start = null; ru = 'px'; }
     max = t.max; last = id;
     if (preset) { start = { ...preset }; photos.forEach((p) => { p.set = freshSet(); p.crop = cropBox(p, p.set.ratio); }); }
     $('edit').hidden = false; draw();
@@ -1140,7 +1143,7 @@ const HI = {
   'What is the KB limit on your form?': 'आपके फ़ॉर्म में KB की सीमा क्या है?', 'The photo is made smaller than this.': 'फ़ोटो इससे छोटी बनेगी।', 'Or type your own limit': 'या अपनी सीमा लिखें', 'No limit? Choose by quality': 'सीमा नहीं है? क्वालिटी से चुनें', 'How good should the photo look?': 'फ़ोटो कितनी साफ़ चाहिए?', 'Best': 'सबसे साफ़', 'Balanced': 'ठीक-ठाक', 'Smallest': 'सबसे छोटी', 'Set a KB limit instead': 'KB की सीमा चुनें',
   'Save these settings as a preset': 'यह सेटिंग सेव करें', 'Save these settings': 'यह सेटिंग सेव करें', 'Name': 'नाम', 'Date': 'तारीख़', 'Save': 'सेव करें', 'Cancel': 'रद्द करें', 'Saved in My presets': '"मेरी सेटिंग" में सेव हो गया',
   'Compress photo': 'फ़ोटो छोटी करें', 'Resize photo': 'साइज़ बदलें', 'Crop photo': 'फ़ोटो काटें', 'Compressing your photo': 'फ़ोटो छोटी हो रही है', 'Resizing your photo': 'साइज़ बदल रहा है', 'Cropping your photo': 'फ़ोटो कट रही है', 'Making your form photo': 'फ़ॉर्म फ़ोटो बन रही है', 'Making your signature': 'हस्ताक्षर बन रहा है',
-  'Before': 'पहले', 'After': 'बाद में', 'Zoom in': 'बड़ा देखें', 'Zoom out': 'छोटा देखें', 'Change settings': 'सेटिंग बदलें', 'Start with new photos': 'नई फ़ोटो लें', 'Start with a new photo': 'नई फ़ोटो लें', 'Save photo': 'फ़ोटो सेव करें', 'Save again': 'फिर से सेव करें', 'Saved.': 'सेव हो गया।', 'Not saved. Tap Save to try again.': 'सेव नहीं हुआ। फिर से सेव दबाएँ।', 'The photo could not be saved here.': 'यहाँ फ़ोटो सेव नहीं हो सकी।', 'Your photo is ready.': 'आपकी फ़ोटो तैयार है।',
+  'Before': 'पहले', 'After': 'बाद में', 'Zoom in': 'बड़ा देखें', 'Zoom out': 'छोटा देखें', 'Change settings': 'सेटिंग बदलें', 'Start with new photos': 'नई फ़ोटो लें', 'Start with a new photo': 'नई फ़ोटो लें', 'Save photo': 'फ़ोटो सेव करें', 'File name': 'फ़ाइल का नाम', 'Save again': 'फिर से सेव करें', 'Saved.': 'सेव हो गया।', 'Not saved. Tap Save to try again.': 'सेव नहीं हुआ। फिर से सेव दबाएँ।', 'The photo could not be saved here.': 'यहाँ फ़ोटो सेव नहीं हो सकी।', 'Your photo is ready.': 'आपकी फ़ोटो तैयार है।',
   'This limit is very small for this photo. Tap Zoom in and check that faces and text are clear.': 'यह सीमा इस फ़ोटो के लिए बहुत कम है। "बड़ा देखें" दबाकर देखें कि चेहरा और अक्षर साफ़ हैं।', 'Type a file size first.': 'पहले KB लिखें।', 'Type a width and height from 1 to 6000, and a file size.': 'चौड़ाई और ऊँचाई 1 से 6000 के बीच और KB लिखें।', 'Only 15 photos fit in one batch. The rest were left out.': 'एक बार में 15 फ़ोटो ही आती हैं। बाकी छोड़ दी गईं।',
   'What does your form need?': 'आपके फ़ॉर्म में क्या चाहिए?', 'Choose your photo': 'अपनी फ़ोटो चुनें', 'Choose a photo of your signature': 'अपने हस्ताक्षर की फ़ोटो चुनें', 'Best: face to the front, good light, plain wall behind.': 'अच्छा रहेगा: चेहरा सामने, अच्छी रोशनी, पीछे सादी दीवार।', 'Best: sign with a dark pen on white paper, then take a photo from above.': 'अच्छा रहेगा: सफ़ेद काग़ज़ पर गहरे पेन से हस्ताक्षर, फ़ोटो ऊपर से लें।',
   'Drag the photo so the face fills the oval. The oval is only a guide, it is not printed.': 'फ़ोटो खिसकाएँ ताकि चेहरा गोले में आए। गोला फ़ोटो पर नहीं छपता।', 'Drag and zoom until the signature fills the box.': 'खिसकाएँ और बड़ा करें जब तक हस्ताक्षर डिब्बे में न भर जाए।', 'Drag and zoom until the photo sits well in the frame.': 'खिसकाएँ और बड़ा करें जब तक फ़ोटो ठीक न बैठे।', 'Rotate': 'घुमाएँ', 'Change photo': 'फ़ोटो बदलें',
