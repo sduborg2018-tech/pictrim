@@ -109,6 +109,7 @@ picture("photo.png")
 print("::notice::A shared photo opens")
 
 tap("50 KB")
+time.sleep(1)  # the chip's own state needs a moment to reach the accessibility tree
 tap("Compress photo")
 wait_for("Under 50 KB")
 tap("Save photo")
