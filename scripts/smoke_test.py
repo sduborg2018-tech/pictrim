@@ -108,8 +108,10 @@ wait_for("photo.jpg")
 picture("photo.png")
 print("::notice::A shared photo opens")
 
+# The KB chips sit below the fold on this screen; scroll them into view first
+shell("input swipe 160 500 160 150 400")
+time.sleep(1)
 tap("50 KB")
-time.sleep(1)  # the chip's own state needs a moment to reach the accessibility tree
 tap("Compress photo")
 wait_for("Under 50 KB")
 tap("Save photo")
