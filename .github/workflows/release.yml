@@ -28,4 +28,9 @@ jobs:
           cp app/build/outputs/bundle/release/app-release.aab out/PicTrim-play-store.aab
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/* --title "PicTrim ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
+        run: |
+          TITLE="PicTrim ${GITHUB_REF_NAME#v}"
+          sleep 10
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$TITLE" --notes ""
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --title "$TITLE" --notes-file .github/release-notes.md

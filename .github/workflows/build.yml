@@ -19,7 +19,7 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: pictrim-debug-keystore-v1
-      - run: gradle assembleDebug
+      - run: gradle assembleDebug assembleRelease bundleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug

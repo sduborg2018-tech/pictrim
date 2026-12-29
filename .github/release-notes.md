@@ -2,7 +2,7 @@ Make photos small enough for online forms. Free, no ads, and your photos stay on
 
 ## ⬇️ Download
 ### [Download PicTrim.apk](https://github.com/sduborg2018-tech/pictrim/releases/latest/download/PicTrim.apk)
-For phones and tablets with Android 7.0 or newer.
+For phones and tablets with Android 7.0 or newer. The `.aab` file below is only for the Play Store and does not install on a phone.
 
 ## How to install
 1. Tap the link above on your phone.

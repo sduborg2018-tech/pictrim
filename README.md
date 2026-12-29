@@ -24,7 +24,7 @@ Push to GitHub; `.github/workflows/build.yml` builds `app-debug.apk`.
 `.github/workflows/test.yml` then runs the app on Android 11 and Android 14:
 it compresses a photo, saves it and checks the file.
 
-Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which puts the APK on the
+Publishing a release with a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which adds the APK to the
 [download page](https://github.com/sduborg2018-tech/pictrim/releases/latest).
 
 The Play Store file must be signed with your own key. Never put that key in this repository.
